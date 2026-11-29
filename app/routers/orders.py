@@ -80,6 +80,7 @@ def my_orders(q: str = "", status: str | None = None, user: User = Depends(curre
         db.commit()
     return result
 
+# Mengubah pesanan selama statusnya belum dibayar.
 @router.put("/{order_id}", response_model=OrderOut)
 def update_order(order_id: int, data: OrderCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     order = db.get(Order, order_id)
