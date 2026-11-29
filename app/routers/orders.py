@@ -57,6 +57,7 @@ def create_order(data: OrderCreate, user: User = Depends(current_user), db: Sess
     return order
 
 
+# Riwayat pesanan pembeli beserta filter kata kunci dan status.
 @router.get("/saya", response_model=list[OrderOut])
 def my_orders(q: str = "", status: str | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     query = select(Order).join(Product).where(Order.user_id == user.id)
