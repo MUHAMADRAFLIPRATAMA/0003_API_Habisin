@@ -66,6 +66,7 @@ def list_products(q: str = "", jenis_makanan: str | None = None, sort: str = "te
         Product.stok > 0,
         or_(Product.batas_konsumsi.is_(None), Product.batas_konsumsi >= now),
     )
+    # Filter jenis makanan pada katalog.
     if jenis_makanan:
         query = query.where(Product.jenis_makanan == jenis_makanan)
     if sort == "termurah": query = query.order_by(asc(Product.harga_diskon))
