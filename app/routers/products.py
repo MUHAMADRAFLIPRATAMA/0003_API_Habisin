@@ -52,6 +52,7 @@ def list_my_products(user: User = Depends(current_user), db: Session = Depends(g
         raise HTTPException(403, "Akses khusus penjual")
     return list(db.scalars(select(Product).where(Product.penjual_id == user.id)).all())
 
+# Katalog publik dengan pencarian, filter jenis, dan urutan harga.
 @router.get("", response_model=list[ProductOut])
 def list_products(q: str = "", jenis_makanan: str | None = None, sort: str = "terbaru", db: Session = Depends(get_db)):
     # Produk yang melewati batas konsumsi atau stoknya habis tidak ditampilkan
