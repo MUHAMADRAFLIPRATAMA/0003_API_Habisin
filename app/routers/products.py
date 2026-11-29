@@ -74,6 +74,7 @@ def list_products(q: str = "", jenis_makanan: str | None = None, sort: str = "te
     elif sort == "terdekat": query = query.order_by(asc(Product.batas_konsumsi))
     return list(db.scalars(query).all())
 
+# Menambah produk baru oleh penjual.
 @router.post("", response_model=ProductOut, status_code=201)
 def create_product(data: ProductIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "penjual":
