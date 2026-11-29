@@ -266,6 +266,7 @@ def payment_qr(order_id: int, request: Request, user: User = Depends(current_use
         "detik_berlaku": PAYMENT_QR_TTL_SECONDS,
     }
 
+# Konfirmasi pembayaran oleh pembeli tanpa memindai QR.
 @router.post("/{order_id}/bayar", response_model=OrderOut)
 def pay_order(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "pembeli":
