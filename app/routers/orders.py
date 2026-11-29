@@ -33,6 +33,7 @@ def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer), db
     return user
 
 
+# Membuat pesanan dari satu produk dengan validasi stok.
 @router.post("", response_model=OrderOut, status_code=201)
 def create_order(data: OrderCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "pembeli":
