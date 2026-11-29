@@ -29,6 +29,7 @@ async def upload_image(product_id: int, file: UploadFile = File(...), user: User
     # Batas ukuran unggahan 5 MB per gambar.
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(413, "Ukuran gambar terlalu besar")
+    # Pemeriksaan tanda tangan berkas, bukan hanya header MIME.
     signatures = {
         "image/jpeg": lambda b: b.startswith(b"\\xff\\xd8\\xff"),
         "image/png": lambda b: b.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
