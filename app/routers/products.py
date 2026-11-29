@@ -101,6 +101,7 @@ def update_product(product_id: int, data: ProductIn, user: User = Depends(curren
     db.commit(); db.refresh(product)
     return product
 
+# Menghapus produk milik penjual sendiri.
 @router.delete("/{product_id}", response_model=ProductOut)
 def delete_product(product_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "penjual":
