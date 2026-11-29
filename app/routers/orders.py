@@ -38,6 +38,7 @@ def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer), db
 def create_order(data: OrderCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "pembeli":
         raise HTTPException(403, "Akses khusus pembeli")
+    # Mengunci baris produk agar stok tidak bentrok saat dua pembeli bersamaan.
     product = db.scalar(select(Product).where(Product.id == data.product_id).with_for_update())
     if not product:
         raise HTTPException(404, "Produk tidak ditemukan")
