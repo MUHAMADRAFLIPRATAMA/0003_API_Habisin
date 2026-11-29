@@ -178,6 +178,7 @@ setInterval(muat, 5000);
 def payment_page(payment_code: str):
     return PAYMENT_PAGE.replace("__CODE__", payment_code)
 
+# Data pesanan dalam bentuk JSON untuk halaman bayar.
 @router.get("/bayar-data/{payment_code}")
 def payment_page_data(payment_code: str, db: Session = Depends(get_db)):
     session = db.scalar(select(CheckoutSession).where(CheckoutSession.payment_code == payment_code))
