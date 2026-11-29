@@ -21,6 +21,7 @@ async def upload_image(product_id: int, file: UploadFile = File(...), user: User
     product = db.get(Product, product_id)
     if not product or (product.penjual_id is not None and product.penjual_id != user.id):
         raise HTTPException(404, "Produk tidak ditemukan")
+    # Tipe gambar yang diterima unggahan produk.
     allowed = {"image/jpeg", "image/png", "image/webp"}
     if file.content_type not in allowed:
         raise HTTPException(415, "Format gambar tidak didukung")
