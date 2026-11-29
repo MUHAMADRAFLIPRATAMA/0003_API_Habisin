@@ -173,6 +173,7 @@ setInterval(muat, 5000);
 </html>"""
 
 
+# Halaman bayar HTML yang terbuka setelah QR dipindai ponsel lain.
 @router.get("/bayar/{payment_code}", response_class=HTMLResponse)
 def payment_page(payment_code: str):
     return PAYMENT_PAGE.replace("__CODE__", payment_code)
