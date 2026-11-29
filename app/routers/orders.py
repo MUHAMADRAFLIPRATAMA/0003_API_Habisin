@@ -199,6 +199,7 @@ def payment_page_data(payment_code: str, db: Session = Depends(get_db)):
     product = db.get(Product, order.product_id)
     return {"id": order.id, "produk": product.nama if product else None, "total_harga": order.total_harga, "status_bayar": order.status_bayar, "berlaku_sampai": order.payment_expires_at}
 
+# Menandai sesi pembayaran lunas dari halaman bayar.
 @router.post("/bayar/{payment_code}")
 def pay_by_qr(payment_code: str, db: Session = Depends(get_db)):
     session = db.scalar(select(CheckoutSession).where(CheckoutSession.payment_code == payment_code).with_for_update())
