@@ -81,6 +81,7 @@ def create_product(data: ProductIn, user: User = Depends(current_user), db: Sess
         raise HTTPException(403, "Akses khusus penjual")
     product = Product(**data.model_dump(), penjual_id=user.id); db.add(product); db.commit(); db.refresh(product); return product
 
+# Detail satu produk untuk layar detail.
 @router.get("/{product_id}", response_model=ProductOut)
 def get_product(product_id: int, db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
