@@ -66,6 +66,7 @@ def my_orders(q: str = "", status: str | None = None, user: User = Depends(curre
     if status:
         query = query.where(Order.status == status)
     result = list(db.scalars(query.order_by(Order.dibuat_pada.desc())).all())
+    # Menyinkronkan status bayar pesanan dengan sesi checkout terkait.
     session_ids = {order.checkout_session_id for order in result if order.checkout_session_id is not None}
     paid_session_ids = set()
     if session_ids:
