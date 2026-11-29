@@ -58,6 +58,7 @@ def list_products(q: str = "", jenis_makanan: str | None = None, sort: str = "te
     # Produk yang melewati batas konsumsi atau stoknya habis tidak ditampilkan
     # di katalog pembeli, tetapi datanya tidak dihapus/dinihilkan supaya penjual
     # tetap bisa memperbarui stok dan riwayat pesanan tidak rusak.
+    # Produk yang melewati batas konsumsi disembunyikan dari katalog.
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     term = f"%{q.strip()}%"
     query = select(Product).where(
