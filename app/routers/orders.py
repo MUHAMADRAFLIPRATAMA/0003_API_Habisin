@@ -221,6 +221,7 @@ def pay_by_qr(payment_code: str, db: Session = Depends(get_db)):
     if not order.payment_expires_at or datetime.now() > order.payment_expires_at: raise HTTPException(410, "QR pembayaran sudah kedaluwarsa")
     order.status_bayar = "sudah_dibayar"; db.commit(); db.refresh(order); return order
 
+# Membuat gambar QR pembayaran untuk satu pesanan.
 @router.get("/{order_id}/qr")
 def payment_qr(order_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """QR pembayaran untuk satu pesanan.
