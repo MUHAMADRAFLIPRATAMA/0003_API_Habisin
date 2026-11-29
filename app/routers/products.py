@@ -45,6 +45,7 @@ async def upload_image(product_id: int, file: UploadFile = File(...), user: User
     db.commit()
     return {"gambar_url": product.gambar_url}
 
+# Daftar produk milik penjual yang sedang masuk.
 @router.get("/penjual", response_model=list[ProductOut])
 def list_my_products(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "penjual":
