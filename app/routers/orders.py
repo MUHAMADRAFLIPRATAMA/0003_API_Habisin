@@ -308,6 +308,7 @@ def all_orders(user: User = Depends(current_user), db: Session = Depends(get_db)
     )
     return list(db.scalars(query).all())
 
+# Perubahan status pesanan oleh penjual.
 @router.patch("/{order_id}/status", response_model=OrderOut)
 def update_order_status(order_id: int, status: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "penjual":
