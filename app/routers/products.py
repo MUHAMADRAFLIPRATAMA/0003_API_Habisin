@@ -26,6 +26,7 @@ async def upload_image(product_id: int, file: UploadFile = File(...), user: User
     if file.content_type not in allowed:
         raise HTTPException(415, "Format gambar tidak didukung")
     content = await file.read()
+    # Batas ukuran unggahan 5 MB per gambar.
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(413, "Ukuran gambar terlalu besar")
     signatures = {
