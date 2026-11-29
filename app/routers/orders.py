@@ -281,6 +281,7 @@ def pay_order(order_id: int, user: User = Depends(current_user), db: Session = D
     return order
 
 
+# Pembatalan pesanan disertai pengembalian stok produk.
 @router.post("/{order_id}/batal", response_model=OrderOut)
 def cancel_order(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     order = db.get(Order, order_id)
