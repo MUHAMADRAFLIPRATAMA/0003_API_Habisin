@@ -88,6 +88,7 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
     if not product: raise HTTPException(404, "Produk tidak ditemukan")
     return product
 
+# Mengubah produk milik penjual sendiri.
 @router.put("/{product_id}", response_model=ProductOut)
 def update_product(product_id: int, data: ProductIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.peran != "penjual":
