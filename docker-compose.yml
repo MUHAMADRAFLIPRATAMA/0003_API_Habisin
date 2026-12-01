@@ -106,3 +106,5 @@ services:
     # checkpoint 04 keeps local service setup explicit
 
     # checkpoint 05 keeps local service setup explicit
+
+    # checkpoint 06 keeps local service setup explicit
