@@ -8,7 +8,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-habisin_local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-12345678}
       MYSQL_DATABASE: habisin
       TZ: Asia/Jakarta
     ports:
@@ -16,7 +16,7 @@ services:
     volumes:
       - ./docker/mysql:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-habisin_local}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-12345678}"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -34,7 +34,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-habisin_local}@db:3306/habisin
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@db:3306/habisin
       TZ: Asia/Jakarta
     ports:
       - "0.0.0.0:8000:8000"
