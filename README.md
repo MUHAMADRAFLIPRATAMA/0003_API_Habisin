@@ -384,3 +384,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Daily implementation checkpoint 03: API, QR, and profile flow documented.
 
 - Daily implementation checkpoint 04: API, QR, and profile flow documented.
+
+- Daily implementation checkpoint 05: API, QR, and profile flow documented.
