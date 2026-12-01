@@ -96,3 +96,5 @@ services:
     volumes:
       - ./cloudflared:/home/nonroot/.cloudflared:ro
     command: tunnel --no-autoupdate --config /home/nonroot/.cloudflared/config.yml run
+
+    # checkpoint 01 keeps local service setup explicit
