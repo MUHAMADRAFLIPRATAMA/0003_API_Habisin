@@ -378,3 +378,5 @@ Progress didokumentasikan dari riwayat commit git pada repositori ini.
 Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Teknologi Informasi, Universitas Muhammadiyah Yogyakarta. Hak atas kode sumber berada pada Muhamad Rafli Pratama (20240140003).
 
 - Daily implementation checkpoint 01: API, QR, and profile flow documented.
+
+- Daily implementation checkpoint 02: API, QR, and profile flow documented.
