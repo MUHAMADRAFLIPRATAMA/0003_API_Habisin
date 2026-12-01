@@ -10,8 +10,8 @@ Backend REST API untuk aplikasi Habisin: FastAPI + SQLAlchemy + MySQL 8.0, dijal
 | Program studi | Teknologi Informasi, Universitas Muhammadiyah Yogyakarta |
 | Mata kuliah | Pengembangan Aplikasi Mobile 2026 |
 | Dokumen acuan | `SRS_HABISIN_20240140003-v1.0` (SRS proyek Habisin) |
-| URL publik | `https://habisin.raflipratama.my.id` |
-| Dokumentasi interaktif | `https://habisin.raflipratama.my.id/docs` |
+| URL publik | `https://habisin.my.id` |
+| Dokumentasi interaktif | `https://habisin.my.id/docs` |
 
 ---
 
@@ -41,7 +41,7 @@ Klien Android / Web
    MySQL 8.0 (container db, port 3306 → host 3307)
         ▲
         │
-Cloudflare Tunnel (habisin.raflipratama.my.id) → web:80
+Cloudflare Tunnel (habisin.my.id) → web:80
 ```
 
 | Komponen | Teknologi |
@@ -103,7 +103,7 @@ curl -s http://127.0.0.1:8000/health
 Hasil yang diharapkan:
 
 ```json
-{"status":"ok","service":"habisin-api","qr_base":"https://habisin.raflipratama.my.id"}
+{"status":"ok","service":"habisin-api","qr_base":"https://habisin.my.id"}
 ```
 
 Alamat layanan: API `http://127.0.0.1:8000`, Swagger `http://127.0.0.1:8000/docs`, web `http://127.0.0.1:8081`.
@@ -131,7 +131,8 @@ Tabel dibuat otomatis oleh SQLAlchemy saat aplikasi pertama kali berjalan (`Base
 | `PAYMENT_QR_TTL_SECONDS` | tidak | 60 | masa berlaku kode QR pembayaran |
 | `MYSQL_ROOT_PASSWORD` | tidak | `habisin_local` | kata sandi MySQL untuk container `db` |
 | `HOST_LAN_IP` | tidak | — | paksa base URL QR memakai IP tertentu |
-| `LOCAL_PAYMENT_BASE_URL` | tidak | — | paksa base URL QR (mis. domain tunnel) |
+| `PUBLIC_BASE_URL` | tidak | — | domain publik yang ditulis ke dalam QR, mis. `https://habisin.my.id` (prioritas tertinggi) |
+| `LOCAL_PAYMENT_BASE_URL` | tidak | — | paksa base URL QR bila `PUBLIC_BASE_URL` kosong |
 | `GEMINI_API_KEY` | tidak | — | kunci layanan AI; tanpa ini endpoint AI membalas 503 |
 | `N8N_RAG_URL` | tidak | — | endpoint RAG alternatif untuk Habisin AI |
 
@@ -148,7 +149,15 @@ Semua endpoint terproteksi memakai header `Authorization: Bearer <access_token>`
 | POST | `/auth/register` | — | daftar akun (nama, email, sandi ≥ 8, peran) |
 | POST | `/auth/login` | — | mengembalikan `access_token`, `refresh_token`, `peran` |
 | POST | `/auth/refresh` | — | menerbitkan access token baru dari refresh token |
-| GET | `/auth/me` | ✔ | profil pengguna aktif |
+| GET | `/auth/me` | ✔ | profil pengguna aktif (termasuk `foto_url`) |
+| PUT | `/auth/me` | ✔ | ubah nama, email, dan password (password lama wajib bila ganti) |
+| POST | `/auth/me/foto` | ✔ | unggah foto profil (`multipart/form-data`, JPG/PNG/WEBP ≤ 2 MB) |
+| DELETE | `/auth/me/foto` | ✔ | hapus foto profil beserta berkasnya di `media/avatars` |
+
+Foto profil disimpan sebagai **berkas lokal** di `media/avatars/<user-id>-<uuid>.<ext>` dan dibaca kembali
+lewat `/media/avatars/...`. Unggahan divalidasi tiga lapis: tipe MIME (`image/jpeg|png|webp`), ukuran
+maksimal 2 MB, dan tanda tangan byte berkas (magic number) agar berkas non-gambar ditolak. Saat foto
+diganti, berkas lama dihapus supaya penyimpanan tidak menumpuk.
 
 ### 6.2 Produk (`/produk`)
 
@@ -278,7 +287,7 @@ curl -s -X POST "http://127.0.0.1:8000/pesanan/bayar/<payment_code>"
 
 1. `POST /keranjang/checkout` mengunci baris produk (`SELECT ... FOR UPDATE`), memvalidasi stok, membuat satu `checkout_sessions`, dan menerbitkan `payment_code = secrets.token_urlsafe(24)` berlaku `PAYMENT_QR_TTL_SECONDS` (60 detik).
 2. `GET /keranjang/checkout/{id}/qr` mengembalikan PNG Base64; isi QR adalah `<base>/pesanan/bayar/<payment_code>`.
-3. `<base>` ditentukan berurutan: `HOST_LAN_IP` → `hostnet/base.txt` → `hostnet/ip.txt` → `LOCAL_PAYMENT_BASE_URL`. Nilai loopback dan IP internal Docker (`172.16.0.0/12`) ditolak agar QR tidak menunjuk alamat yang tidak bisa dibuka HP.
+3. `<base>` ditentukan berurutan: `PUBLIC_BASE_URL` → `HOST_LAN_IP` → `hostnet/base.txt` → `hostnet/ip.txt` → `LOCAL_PAYMENT_BASE_URL`. Nilai loopback dan IP internal Docker (`172.16.0.0/12`) ditolak agar QR tidak menunjuk alamat yang tidak bisa dibuka HP.
 4. Bila kode kedaluwarsa, endpoint QR dan endpoint refresh menerbitkan kode baru; kode lama tidak dapat dipakai lagi sehingga tidak ada pembayaran ganda.
 5. `POST /pesanan/bayar/{payment_code}` menandai seluruh pesanan sesi `sudah_dibayar`, mengosongkan keranjang, dan menutup sesi.
 
@@ -309,7 +318,7 @@ curl -s -X POST "http://127.0.0.1:8000/pesanan/bayar/<payment_code>"
 ```bash
 docker compose stop tunnel
 docker compose --profile named up -d tunnel-named
-curl -s https://habisin.raflipratama.my.id/health
+curl -s https://habisin.my.id/health
 ```
 
 Membutuhkan `cloudflared/config.yml` (salin dari `cloudflared/config.example.yml`) dan berkas kredensial tunnel. Keduanya **tidak** di-commit.
