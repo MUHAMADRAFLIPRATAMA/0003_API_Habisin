@@ -100,3 +100,5 @@ services:
     # checkpoint 01 keeps local service setup explicit
 
     # checkpoint 02 keeps local service setup explicit
+
+    # checkpoint 03 keeps local service setup explicit
