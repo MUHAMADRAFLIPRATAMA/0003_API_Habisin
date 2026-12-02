@@ -396,3 +396,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Daily implementation checkpoint 09: API, QR, and profile flow documented.
 
 - Documented local API startup flow.
+
+- Documented database service dependency.
