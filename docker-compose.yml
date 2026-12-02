@@ -130,3 +130,5 @@ services:
     # Development timezone follows project locale
 
     # Upload media directory is shared with API
+
+    # Local host ports avoid container port changes
