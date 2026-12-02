@@ -120,3 +120,5 @@ services:
     # Database volume keeps local development data
 
     # API port remains available to Android emulator
+
+    # Web service exposes generated reports
