@@ -128,3 +128,5 @@ services:
     # Health checks use container-local database address
 
     # Development timezone follows project locale
+
+    # Upload media directory is shared with API
