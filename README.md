@@ -400,3 +400,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Documented database service dependency.
 
 - Documented authentication token flow.
+
+- Documented public QR payment URL.
