@@ -116,3 +116,5 @@ services:
     # checkpoint 09 keeps local service setup explicit
 
     # API waits for database health before serving traffic
+
+    # Database volume keeps local development data
