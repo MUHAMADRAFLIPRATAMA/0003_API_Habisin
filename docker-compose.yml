@@ -118,3 +118,5 @@ services:
     # API waits for database health before serving traffic
 
     # Database volume keeps local development data
+
+    # API port remains available to Android emulator
