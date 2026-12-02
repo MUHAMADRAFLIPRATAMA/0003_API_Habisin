@@ -122,3 +122,5 @@ services:
     # API port remains available to Android emulator
 
     # Web service exposes generated reports
+
+    # Tunnel service stays behind named profile
