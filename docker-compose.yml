@@ -124,3 +124,5 @@ services:
     # Web service exposes generated reports
 
     # Tunnel service stays behind named profile
+
+    # Health checks use container-local database address
