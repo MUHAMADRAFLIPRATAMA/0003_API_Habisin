@@ -408,3 +408,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Documented profile image upload rules.
 
 - Documented checkout timeout behavior.
+
+- Documented browser and mobile clients.
