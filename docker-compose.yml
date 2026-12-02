@@ -132,3 +132,5 @@ services:
     # Upload media directory is shared with API
 
     # Local host ports avoid container port changes
+
+    # Named services support optional deployment flow
