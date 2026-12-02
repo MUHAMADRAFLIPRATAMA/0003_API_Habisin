@@ -412,3 +412,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Documented browser and mobile clients.
 
 - Documented demo data preparation.
+
+- Documented service logging checks.
