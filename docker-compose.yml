@@ -114,3 +114,5 @@ services:
     # checkpoint 08 keeps local service setup explicit
 
     # checkpoint 09 keeps local service setup explicit
+
+    # API waits for database health before serving traffic
