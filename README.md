@@ -442,3 +442,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Added API startup documentation.
 
 - Added database setup documentation.
+
+- Added authentication flow documentation.
