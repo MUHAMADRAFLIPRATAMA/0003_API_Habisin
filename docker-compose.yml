@@ -174,3 +174,5 @@ services:
     # Services use project timezone
 
     # Media directory stores uploaded files
+
+    # Host ports support local clients
