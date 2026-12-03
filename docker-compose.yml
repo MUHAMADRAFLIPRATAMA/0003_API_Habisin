@@ -162,3 +162,5 @@ services:
     # Database service provides MySQL storage
 
     # Database volume preserves local data
+
+    # API service exposes port 8000
