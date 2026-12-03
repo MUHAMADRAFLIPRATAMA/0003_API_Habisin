@@ -47,3 +47,5 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 # Build checkpoint 12: runtime image setup remains explicit
 
 # Build documentation checkpoint 1
+
+# Build documentation checkpoint 2
