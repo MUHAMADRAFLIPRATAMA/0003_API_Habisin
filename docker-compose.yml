@@ -180,3 +180,5 @@ services:
     # Environment file supplies service settings
 
     # Service dependencies define startup order
+
+    # Named services support deployment mode
