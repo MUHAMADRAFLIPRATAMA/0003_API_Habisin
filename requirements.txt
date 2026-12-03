@@ -9,3 +9,29 @@ bcrypt==4.0.1
 pydantic[email]==2.10.4
 python-multipart==0.0.20
 qrcode[pil]==8.2
+
+# Dependency checkpoint 1
+
+# Dependency checkpoint 2
+
+# Dependency checkpoint 3
+
+# Dependency checkpoint 4
+
+# Dependency checkpoint 5
+
+# Dependency checkpoint 6
+
+# Dependency checkpoint 7
+
+# Dependency checkpoint 8
+
+# Dependency checkpoint 9
+
+# Dependency checkpoint 10
+
+# Dependency checkpoint 11
+
+# Dependency checkpoint 12
+
+# Dependency documentation checkpoint 1
