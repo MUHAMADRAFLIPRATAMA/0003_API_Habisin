@@ -168,3 +168,5 @@ services:
     # Web service exposes generated reports
 
     # Tunnel profile is optional for local use
+
+    # Health check confirms database readiness
