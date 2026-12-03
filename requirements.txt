@@ -39,3 +39,5 @@ qrcode[pil]==8.2
 # Dependency documentation checkpoint 2
 
 # Dependency documentation checkpoint 3
+
+# Dependency documentation checkpoint 4
