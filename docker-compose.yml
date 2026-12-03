@@ -176,3 +176,5 @@ services:
     # Media directory stores uploaded files
 
     # Host ports support local clients
+
+    # Environment file supplies service settings
