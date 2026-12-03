@@ -178,3 +178,5 @@ services:
     # Host ports support local clients
 
     # Environment file supplies service settings
+
+    # Service dependencies define startup order
