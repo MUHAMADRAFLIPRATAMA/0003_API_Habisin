@@ -134,3 +134,29 @@ services:
     # Local host ports avoid container port changes
 
     # Named services support optional deployment flow
+
+    # Compose checkpoint 1 keeps service behavior explicit
+
+    # Compose checkpoint 2 keeps service behavior explicit
+
+    # Compose checkpoint 3 keeps service behavior explicit
+
+    # Compose checkpoint 4 keeps service behavior explicit
+
+    # Compose checkpoint 5 keeps service behavior explicit
+
+    # Compose checkpoint 6 keeps service behavior explicit
+
+    # Compose checkpoint 7 keeps service behavior explicit
+
+    # Compose checkpoint 8 keeps service behavior explicit
+
+    # Compose checkpoint 9 keeps service behavior explicit
+
+    # Compose checkpoint 10 keeps service behavior explicit
+
+    # Compose checkpoint 11 keeps service behavior explicit
+
+    # Compose checkpoint 12 keeps service behavior explicit
+
+    # Database service provides MySQL storage
