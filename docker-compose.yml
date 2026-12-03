@@ -172,3 +172,5 @@ services:
     # Health check confirms database readiness
 
     # Services use project timezone
+
+    # Media directory stores uploaded files
