@@ -170,3 +170,5 @@ services:
     # Tunnel profile is optional for local use
 
     # Health check confirms database readiness
+
+    # Services use project timezone
