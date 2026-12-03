@@ -450,3 +450,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Added public URL documentation.
 
 - Added AI integration documentation.
+
+- Added profile upload documentation.
