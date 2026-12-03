@@ -51,3 +51,5 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 # Build documentation checkpoint 2
 
 # Build documentation checkpoint 3
+
+# Build documentation checkpoint 4
