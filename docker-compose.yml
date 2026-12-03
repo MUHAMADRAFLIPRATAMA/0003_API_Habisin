@@ -160,3 +160,5 @@ services:
     # Compose checkpoint 12 keeps service behavior explicit
 
     # Database service provides MySQL storage
+
+    # Database volume preserves local data
