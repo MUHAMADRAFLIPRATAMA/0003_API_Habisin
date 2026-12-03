@@ -446,3 +446,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Added authentication flow documentation.
 
 - Added payment QR documentation.
+
+- Added public URL documentation.
