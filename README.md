@@ -454,3 +454,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Added profile upload documentation.
 
 - Added checkout behavior documentation.
+
+- Added local service documentation.
