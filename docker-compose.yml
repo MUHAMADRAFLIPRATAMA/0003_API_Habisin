@@ -166,3 +166,5 @@ services:
     # API service exposes port 8000
 
     # Web service exposes generated reports
+
+    # Tunnel profile is optional for local use
