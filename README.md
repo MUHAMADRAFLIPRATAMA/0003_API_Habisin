@@ -440,3 +440,5 @@ Proyek akademik Mata Kuliah Pengembangan Aplikasi Mobile 2026, Program Studi Tek
 - Daily documentation checkpoint 12: Habisin API setup and usage.
 
 - Added API startup documentation.
+
+- Added database setup documentation.
