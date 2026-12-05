@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2E7D32">
+<title>Habisin — Makanan Surplus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261129f">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#/beranda" aria-label="Habisin, ke beranda">
+      <span class="brand-mark" aria-hidden="true">H</span>
+      <span class="brand-text">
+        <strong>Habisin</strong>
+        <small>Makanan surplus</small>
+      </span>
+    </a>
+
+    <nav class="side-nav" aria-label="Navigasi utama">
+      <a href="#/beranda" data-nav="beranda">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span>Beranda</span>
+      </a>
+      <a href="#/favorit" data-nav="favorit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.3A3.7 3.7 0 0 1 12 8a3.7 3.7 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>
+        <span>Favorit</span>
+      </a>
+      <a href="#/keranjang" data-nav="keranjang">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.4 10.4h9.6L20 7H7"/><circle cx="10" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>
+        <span>Keranjang</span>
+      </a>
+      <a href="#/pesanan" data-nav="pesanan">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg>
+        <span>Pesanan</span>
+      </a>
+      <a href="#/profil" data-nav="profil">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+        <span>Profil</span>
+      </a>
+    </nav>
+
+    <div class="side-extra">
+      <p class="side-label">Lainnya</p>
+      <a href="#/toko" class="side-link">Toko penjual</a>
+      <a href="#/ai" class="side-link">Habisin AI</a>
+      <a href="#/struk" class="side-link">Struk tersimpan</a>
+      <a href="#/ulasan" class="side-link">Ulasan saya</a>
+    </div>
+
+    <a class="side-account" href="#/profil">
+      <span class="side-avatar" id="sideAvatar" aria-hidden="true">H</span>
+      <span class="side-account-text">
+        <strong id="sideName">Masuk</strong>
+        <small id="sideRole">Belum masuk</small>
+      </span>
+    </a>
+  </aside>
+
+  <main id="app" class="app-main" aria-live="polite"></main>
+</div>
+
+<nav class="bottom-nav" aria-label="Navigasi ponsel">
+  <a href="#/beranda" data-nav="beranda" class="nav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+    <small>Beranda</small>
+  </a>
+  <a href="#/favorit" data-nav="favorit" class="nav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.3A3.7 3.7 0 0 1 12 8a3.7 3.7 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>
+    <small>Favorit</small>
+  </a>
+  <a href="#/keranjang" data-nav="keranjang" class="nav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.4 10.4h9.6L20 7H7"/><circle cx="10" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>
+    <small>Keranjang</small>
+  </a>
+  <a href="#/pesanan" data-nav="pesanan" class="nav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg>
+    <small>Pesanan</small>
+  </a>
+  <a href="#/profil" data-nav="profil" class="nav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+    <small>Profil</small>
+  </a>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="qrModal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+    <h2 id="qrTitle">Bayar dengan QR</h2>
+    <p class="muted" id="qrHint">Pindai lewat kamera ponsel.</p>
+    <div class="qr-frame"><img id="qrImage" alt="QR pembayaran" width="220" height="220"></div>
+    <p class="qr-timer" id="qrTimer">Sisa waktu 60 detik</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="qrRefresh" type="button">QR baru</button>
+      <button class="btn btn-primary" id="qrClose" type="button">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheet" class="modal" hidden>
+  <div class="modal-card sheet-card" role="dialog" aria-modal="true" id="sheetBody"></div>
+</div>
+
+<script src="app.js?v=20261129f"></script>
+</body>
+</html>
