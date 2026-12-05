@@ -14,7 +14,7 @@ services:
     ports:
       - "127.0.0.1:3307:3306"
     volumes:
-      - ./docker/mysql:/var/lib/mysql
+      - ../files/mysql:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-12345678}"]
       interval: 5s
@@ -39,9 +39,7 @@ services:
     ports:
       - "0.0.0.0:8000:8000"
     volumes:
-      - ./media:/app/media
-      # IP LAN host ditulis oleh `python update_host_ip.py`; dipakai backend
-      # untuk menyusun URL di dalam QR pembayaran agar bisa dibuka HP.
+      - ../files/media:/app/media
       - ./hostnet:/app/hostnet:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
@@ -68,117 +66,3 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-
-  # Tunnel cepat Cloudflare (tanpa akun). URL acak *.trycloudflare.com muncul di
-  # `docker compose logs tunnel`. Cocok untuk demo singkat.
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    container_name: habisin-tunnel
-    restart: unless-stopped
-    depends_on:
-      web:
-        condition: service_healthy
-    command: tunnel --no-autoupdate --url http://web:80
-
-  # Tunnel permanen dengan domain sendiri (URL tidak berubah walau restart).
-  # Aktifkan dengan:
-  #   docker compose stop tunnel
-  #   docker compose --profile named up -d tunnel-named
-  # Butuh CLOUDFLARE_TUNNEL_TOKEN (connector token, diawali "eyJ") di .env
-  tunnel-named:
-    image: cloudflare/cloudflared:latest
-    container_name: habisin-tunnel-named
-    restart: unless-stopped
-    profiles: ["named"]
-    depends_on:
-      web:
-        condition: service_healthy
-    volumes:
-      - ./cloudflared:/home/nonroot/.cloudflared:ro
-    command: tunnel --no-autoupdate --config /home/nonroot/.cloudflared/config.yml run
-
-    # checkpoint 01 keeps local service setup explicit
-
-    # checkpoint 02 keeps local service setup explicit
-
-    # checkpoint 03 keeps local service setup explicit
-
-    # checkpoint 04 keeps local service setup explicit
-
-    # checkpoint 05 keeps local service setup explicit
-
-    # checkpoint 06 keeps local service setup explicit
-
-    # checkpoint 07 keeps local service setup explicit
-
-    # checkpoint 08 keeps local service setup explicit
-
-    # checkpoint 09 keeps local service setup explicit
-
-    # API waits for database health before serving traffic
-
-    # Database volume keeps local development data
-
-    # API port remains available to Android emulator
-
-    # Web service exposes generated reports
-
-    # Tunnel service stays behind named profile
-
-    # Health checks use container-local database address
-
-    # Development timezone follows project locale
-
-    # Upload media directory is shared with API
-
-    # Local host ports avoid container port changes
-
-    # Named services support optional deployment flow
-
-    # Compose checkpoint 1 keeps service behavior explicit
-
-    # Compose checkpoint 2 keeps service behavior explicit
-
-    # Compose checkpoint 3 keeps service behavior explicit
-
-    # Compose checkpoint 4 keeps service behavior explicit
-
-    # Compose checkpoint 5 keeps service behavior explicit
-
-    # Compose checkpoint 6 keeps service behavior explicit
-
-    # Compose checkpoint 7 keeps service behavior explicit
-
-    # Compose checkpoint 8 keeps service behavior explicit
-
-    # Compose checkpoint 9 keeps service behavior explicit
-
-    # Compose checkpoint 10 keeps service behavior explicit
-
-    # Compose checkpoint 11 keeps service behavior explicit
-
-    # Compose checkpoint 12 keeps service behavior explicit
-
-    # Database service provides MySQL storage
-
-    # Database volume preserves local data
-
-    # API service exposes port 8000
-
-    # Web service exposes generated reports
-
-    # Tunnel profile is optional for local use
-
-    # Health check confirms database readiness
-
-    # Services use project timezone
-
-    # Media directory stores uploaded files
-
-    # Host ports support local clients
-
-    # Environment file supplies service settings
-
-    # Service dependencies define startup order
-
-    # Named services support deployment mode
