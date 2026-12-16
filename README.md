@@ -44,6 +44,39 @@ Klien Android / Web
 Cloudflare Tunnel (habisin.my.id) → web:80
 ```
 
+![Diagram Arsitektur Habisin](docs-architecture.svg)
+
+### Diagram Arsitektur PlantUML
+
+```plantuml
+@startuml
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+actor "Klien Android" as Android
+actor "Klien Web" as WebClient
+cloud "Cloudflare Tunnel\nhabisin.my.id" as Tunnel
+component "Nginx\nweb:80" as Nginx
+component "FastAPI\napi:8000" as API
+database "MySQL 8.0\ndb:3306" as DB
+
+Android --> Tunnel : HTTPS / JSON
+WebClient --> Tunnel : HTTPS / JSON
+Tunnel --> Nginx : proxy
+Nginx --> API : /auth /produk\n/keranjang /pesanan\n/ai /health
+API --> DB : SQLAlchemy / PyMySQL
+
+note right of API
+JWT authentication
+Role: pembeli / penjual
+QR payment simulation
+end note
+
+@enduml
+```
+
 | Komponen | Teknologi |
 |---|---|
 | Framework | FastAPI 0.x, Uvicorn |
