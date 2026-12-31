@@ -1,0 +1,9 @@
+# Salin menjadi config.yml lalu ganti <TUNNEL_ID> sesuai tunnel Cloudflare Anda.
+# Berkas kredensial (<TUNNEL_ID>.json) dan cert.pem TIDAK boleh di-commit.
+tunnel: <TUNNEL_ID>
+credentials-file: /home/nonroot/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: habisin.my.id
+    service: http://web:80
+  - service: http_status:404

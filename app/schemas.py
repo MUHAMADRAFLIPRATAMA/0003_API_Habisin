@@ -12,6 +12,9 @@ class LoginIn(BaseModel):
     email: EmailStr
     password: str
 
+class GoogleLoginIn(BaseModel):
+    id_token: str = Field(min_length=1, max_length=10000)
+
 class ProfileUpdate(BaseModel):
     """Perubahan data profil oleh pemilik akun."""
     nama: str = Field(min_length=2, max_length=120)

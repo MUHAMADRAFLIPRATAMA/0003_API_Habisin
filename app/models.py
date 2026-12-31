@@ -113,6 +113,7 @@ class Struk(Base):
     nama_berkas: Mapped[str] = mapped_column(String(120))
     isi: Mapped[str] = mapped_column(Text)
     total_harga: Mapped[int] = mapped_column(Integer, default=0)
+    catatan: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     dibuat_pada: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     user: Mapped["User"] = relationship()

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habisin: laporan perubahan dan error</title>
+<style>
+body{font-family:sans-serif;max-width:800px;margin:20px auto;padding:0 12px;line-height:1.5;background:#fff;color:#222}
+h1,h2{color:#f97316}
+h1{margin:0}
+h2{border-bottom:2px solid #f97316;padding-bottom:4px}
+a{color:#222}
+ul{padding-left:18px}
+li{margin-bottom:8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sub{margin:4px 0 0;color:#555}
+.meta{color:#555;font-size:.85em;display:block}
+.tag{font-size:.8em;margin-left:6px;color:#f97316;border:1px solid #f97316;border-radius:3px;padding:0 5px}
+.banner{background:#f97316;color:#fff;padding:10px 14px;margin:12px 0;display:flex;align-items:center;gap:12px}
+.banner .meta{color:#fff}
+.dot{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #fff;flex:none}
+.bad .dot{background:transparent}
+.ok .dot{animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.9)}100%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none!important}}
+button{background:#fff;color:#f97316;border:1px solid #f97316;padding:4px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.empty{list-style:none;margin-left:-18px;color:#555}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Habisin</h1>
+      <p class="sub" id="repoLine">Laporan perubahan dan error</p>
+    </div>
+    <button id="refresh" type="button">Muat ulang</button>
+  </div>
+
+  <div class="banner" id="apiBox" role="status">
+    <span class="dot"></span>
+    <div><strong id="apiTitle">Memeriksa API...</strong><span class="meta" id="apiDetail"></span></div>
+  </div>
+
+  <h2>Yang sedang error</h2>
+  <ul id="errors"><li class="empty">Memuat...</li></ul>
+
+  <h2>Yang baru diubah</h2>
+  <ul id="commits"><li class="empty">Memuat...</li></ul>
+
+  <p class="meta" id="updated"></p>
+</main>
+
+<script>
+// ====== UBAH BAGIAN INI ======
+const CONFIG = {
+  repos: [
+    { repo: "MUHAMADRAFLIPRATAMA/0003_API_Habisin" },
+    { repo: "MUHAMADRAFLIPRATAMA/0003-Habisin" }
+  ],
+  apiUrl: "https://api.habisin.my.id", // alamat backend (domain baru)
+  healthPath: "/docs",                 // atau "/health" kalau ada
+  timeoutMs: 8000,                     // batas tunggu respons API
+  refreshMs: 600000                    // 10 menit (GitHub tanpa token: 60 request/jam, 2 repo = 6 request per muat)
+};
+// =============================
+
+const $ = id => document.getElementById(id);
+const GH = "https://api.github.com/repos/";
+
+function ago(iso){
+  const s = Math.max(1, (Date.now() - new Date(iso)) / 1000);
+  if (s < 3600) return Math.round(s / 60) + " menit lalu";
+  if (s < 86400) return Math.round(s / 3600) + " jam lalu";
+  return Math.round(s / 86400) + " hari lalu";
+}
+
+function row(title, url, meta, tag, tagClass){
+  const li = document.createElement("li");
+  const a = document.createElement("a");
+  a.textContent = title; a.href = url; a.target = "_blank"; a.rel = "noopener";
+  const t = document.createElement("span");
+  t.className = "tag " + (tagClass || ""); t.textContent = tag || "";
+  if (!tag) t.style.visibility = "hidden";
+  const m = document.createElement("span");
+  m.className = "meta"; m.textContent = meta;
+  li.append(a, t, m);
+  return li;
+}
+
+function fill(el, items, emptyText){
+  el.replaceChildren();
+  if (!items.length){
+    const li = document.createElement("li");
+    li.className = "empty"; li.textContent = emptyText;
+    el.append(li);
+  } else items.forEach(i => el.append(i));
+}
+
+async function gh(repo, path){
+  const r = await fetch(GH + repo + path, { headers: { Accept: "application/vnd.github+json" } });
+  if (r.status === 403 || r.status === 429) throw new Error("Batas request GitHub tercapai. Coba lagi nanti.");
+  if (r.status === 404) throw new Error(repo + " tidak ditemukan atau private. Cek CONFIG.repos (repo private tidak bisa dibaca dari halaman ini).");
+  if (!r.ok) throw new Error("GitHub membalas " + r.status);
+  return r.json();
+}
+
+async function checkApi(){
+  const box = $("apiBox"), url = CONFIG.apiUrl + CONFIG.healthPath;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CONFIG.timeoutMs);
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+    const ms = Math.round(performance.now() - t0);
+    box.className = "banner " + (r.ok ? "ok" : "bad");
+    $("apiTitle").textContent = r.ok ? "ON: API hidup" : "OFF: API membalas error " + r.status;
+    $("apiDetail").textContent = "respons " + ms + " ms";
+  } catch (e) {
+    // Error jaringan: tunnel/container mati, atau CORS belum mengizinkan halaman ini
+    box.className = "banner bad";
+    $("apiTitle").textContent = "OFF: API tidak bisa dijangkau";
+    $("apiDetail").textContent = e.name === "AbortError"
+      ? "Tidak ada respons dalam " + (CONFIG.timeoutMs / 1000) + " detik."
+      : "Tunnel atau container mati, atau CORS backend belum mengizinkan " + location.origin + ".";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function loadRepo(r){
+  const errs = [], commits = [], notes = [];
+  try {
+    const [runs, issues] = await Promise.all([
+      gh(r.repo, "/actions/runs?per_page=15"),
+      gh(r.repo, "/issues?state=open&labels=bug&per_page=10")
+    ]);
+    (runs.workflow_runs || [])
+      .filter(x => x.conclusion === "failure" || x.conclusion === "timed_out")
+      .slice(0, 6)
+      .forEach(x => errs.push({ t: x.updated_at, el: row(
+        x.name + ": " + (x.display_title || x.head_branch), x.html_url,
+        "cabang " + x.head_branch + " · " + ago(x.updated_at), "build gagal", "err") }));
+    issues.filter(i => !i.pull_request).forEach(i => errs.push({ t: i.created_at, el: row(
+      "#" + i.number + " " + i.title, i.html_url,
+      "dibuka " + ago(i.created_at) + " oleh " + i.user.login, "bug", "warn") }));
+  } catch (e) { notes.push(e.message); }
+  try {
+    const list = await gh(r.repo, "/commits?per_page=12");
+    list.forEach(c => commits.push({ t: c.commit.author.date, el: row(
+      c.commit.message.split("\n")[0], c.html_url,
+      c.commit.author.name + " · " + ago(c.commit.author.date) + " · " + c.sha.slice(0, 7)) }));
+  } catch (e) { notes.push(e.message); }
+  return { errs, commits, notes };
+}
+
+async function loadGithub(){
+  const res = await Promise.all(CONFIG.repos.map(loadRepo));
+  const newest = (a, b) => new Date(b.t) - new Date(a.t);
+  const errs = res.flatMap(r => r.errs).sort(newest).map(x => x.el);
+  const commits = res.flatMap(r => r.commits).sort(newest).slice(0, 20).map(x => x.el);
+  const notes = [...new Set(res.flatMap(r => r.notes))];
+  if (!errs.length && notes.length) $("errors").replaceChildren();
+  else fill($("errors"), errs, "Tidak ada build gagal atau issue bug yang terbuka.");
+  notes.forEach(n => {
+    const li = document.createElement("li");
+    li.className = "empty"; li.textContent = n;
+    $("errors").append(li);
+  });
+  fill($("commits"), commits, "Belum ada commit.");
+}
+
+async function refresh(){
+  const btn = $("refresh");
+  btn.disabled = true;
+  try {
+    await Promise.all([checkApi(), loadGithub()]);
+    $("updated").textContent = "Diperbarui " + new Date().toLocaleTimeString("id-ID");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("refresh").addEventListener("click", refresh);
+refresh();
+setInterval(refresh, CONFIG.refreshMs);
+</script>
+</body>
+</html>

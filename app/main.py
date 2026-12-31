@@ -30,6 +30,10 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE orders ADD COLUMN payment_expires_at DATETIME NULL"))
     if "checkout_session_id" not in order_columns:
         connection.execute(text("ALTER TABLE orders ADD COLUMN checkout_session_id INTEGER NULL"))
+    if inspect(engine).has_table("struk"):
+        struk_columns = {column["name"] for column in inspect(engine).get_columns("struk")}
+        if "catatan" not in struk_columns:
+            connection.execute(text("ALTER TABLE struk ADD COLUMN catatan VARCHAR(500) NOT NULL DEFAULT ''"))
     Base.metadata.create_all(bind=engine)
     if not inspect(engine).has_table("checkout_sessions"):
         Base.metadata.create_all(bind=engine)

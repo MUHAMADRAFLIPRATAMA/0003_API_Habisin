@@ -9,6 +9,8 @@ bcrypt==4.0.1
 pydantic[email]==2.10.4
 python-multipart==0.0.20
 qrcode[pil]==8.2
+google-auth==2.38.0
+requests==2.32.3
 
 # Dependency checkpoint 1
 

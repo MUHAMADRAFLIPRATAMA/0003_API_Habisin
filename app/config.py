@@ -29,6 +29,7 @@ def _int_env(name: str, default: int) -> int:
         return int(default)
 DATABASE_URL = os.getenv("DATABASE_URL")
 JWT_SECRET = os.getenv("JWT_SECRET") #wajib ada, error bila kosong
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL is required")
@@ -41,7 +42,7 @@ N8N_RAG_URL = os.getenv("N8N_RAG_URL", "").strip()
 N8N_RAG_TIMEOUT_SECONDS = _float_env("N8N_RAG_TIMEOUT_SECONDS", 20)
 LOCAL_PAYMENT_BASE_URL = os.getenv("LOCAL_PAYMENT_BASE_URL", "").strip().rstrip("/") or None
 # Alamat publik untuk isi QR (mis. domain tunnel Cloudflare seperti
-# https://habisin.my.id). Dibaca dari environment, bukan ditulis di kode.
+# https://api.habisin.my.id). Dibaca dari environment, bukan ditulis di kode.
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/") or None
 PAYMENT_QR_TTL_SECONDS = _int_env("PAYMENT_QR_TTL_SECONDS", 60)
 API_PORT = _int_env("API_PORT", 8000)
@@ -145,7 +146,7 @@ def payment_base_url(request=None) -> str:
 
     QR dipindai perangkat lain (HP), jadi alamat loopback maupun IP internal
     Docker tidak boleh dipakai. Urutan prioritas:
-    1. env PUBLIC_BASE_URL (domain publik, mis. https://habisin.my.id),
+    1. env PUBLIC_BASE_URL (domain publik, mis. https://api.habisin.my.id),
     2. env HOST_LAN_IP (IP LAN eksplisit),
     3. berkas hostnet/base.txt atau hostnet/ip.txt yang ditulis skrip host,
     4. env LOCAL_PAYMENT_BASE_URL bila alamatnya bisa dijangkau HP,

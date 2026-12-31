@@ -10,8 +10,8 @@ Backend REST API untuk aplikasi Habisin: FastAPI + SQLAlchemy + MySQL 8.0, dijal
 | Program studi | Teknologi Informasi, Universitas Muhammadiyah Yogyakarta |
 | Mata kuliah | Pengembangan Aplikasi Mobile 2026 |
 | Dokumen acuan | `SRS_HABISIN_20240140003-v1.0` (SRS proyek Habisin) |
-| URL publik | `https://habisin.my.id` |
-| Dokumentasi interaktif | `https://habisin.my.id/docs` |
+| URL publik | `https://api.habisin.my.id` |
+| Dokumentasi interaktif | `https://api.habisin.my.id/docs` |
 
 ---
 
@@ -41,7 +41,7 @@ Klien Android / Web
    MySQL 8.0 (container db, port 3306 → host 3307)
         ▲
         │
-Cloudflare Tunnel (habisin.my.id) → web:80
+Cloudflare Tunnel (api.habisin.my.id) → web:80
 ```
 
 ![Diagram Arsitektur Habisin](docs-architecture.svg)
@@ -57,7 +57,7 @@ skinparam componentStyle rectangle
 
 actor "Klien Android" as Android
 actor "Klien Web" as WebClient
-cloud "Cloudflare Tunnel\nhabisin.my.id" as Tunnel
+cloud "Cloudflare Tunnel\napi.habisin.my.id" as Tunnel
 component "Nginx\nweb:80" as Nginx
 component "FastAPI\napi:8000" as API
 database "MySQL 8.0\ndb:3306" as DB
@@ -136,7 +136,7 @@ curl -s http://127.0.0.1:8000/health
 Hasil yang diharapkan:
 
 ```json
-{"status":"ok","service":"habisin-api","qr_base":"https://habisin.my.id"}
+{"status":"ok","service":"habisin-api","qr_base":"https://api.habisin.my.id"}
 ```
 
 Alamat layanan: API `http://127.0.0.1:8000`, Swagger `http://127.0.0.1:8000/docs`, web `http://127.0.0.1:8081`.
@@ -159,12 +159,13 @@ Tabel dibuat otomatis oleh SQLAlchemy saat aplikasi pertama kali berjalan (`Base
 |---|---|---|---|
 | `DATABASE_URL` | ya | — | DSN MySQL, mis. `mysql+pymysql://root:sandi@db:3306/habisin` |
 | `JWT_SECRET` | ya | — | kunci penandatanganan JWT; aplikasi gagal start bila kosong |
+| `GOOGLE_CLIENT_ID` | untuk login Google | — | OAuth 2.0 Client ID yang dipakai klien untuk meminta Google ID token |
 | `ACCESS_TOKEN_MINUTES` | tidak | 15 | masa berlaku access token |
 | `REFRESH_TOKEN_DAYS` | tidak | 7 | masa berlaku refresh token |
 | `PAYMENT_QR_TTL_SECONDS` | tidak | 60 | masa berlaku kode QR pembayaran |
 | `MYSQL_ROOT_PASSWORD` | tidak | `habisin_local` | kata sandi MySQL untuk container `db` |
 | `HOST_LAN_IP` | tidak | — | paksa base URL QR memakai IP tertentu |
-| `PUBLIC_BASE_URL` | tidak | — | domain publik yang ditulis ke dalam QR, mis. `https://habisin.my.id` (prioritas tertinggi) |
+| `PUBLIC_BASE_URL` | tidak | — | domain publik yang ditulis ke dalam QR, mis. `https://api.habisin.my.id` (prioritas tertinggi) |
 | `LOCAL_PAYMENT_BASE_URL` | tidak | — | paksa base URL QR bila `PUBLIC_BASE_URL` kosong |
 | `GEMINI_API_KEY` | tidak | — | kunci layanan AI; tanpa ini endpoint AI membalas 503 |
 | `N8N_RAG_URL` | tidak | — | endpoint RAG alternatif untuk Habisin AI |
@@ -181,6 +182,7 @@ Semua endpoint terproteksi memakai header `Authorization: Bearer <access_token>`
 |---|---|---|---|
 | POST | `/auth/register` | — | daftar akun (nama, email, sandi ≥ 8, peran) |
 | POST | `/auth/login` | — | mengembalikan `access_token`, `refresh_token`, `peran` |
+| POST | `/auth/google` | — | login dengan body `{"id_token": "<Google ID token>"}`; akun baru default `pembeli` |
 | POST | `/auth/refresh` | — | menerbitkan access token baru dari refresh token |
 | GET | `/auth/me` | ✔ | profil pengguna aktif (termasuk `foto_url`) |
 | PUT | `/auth/me` | ✔ | ubah nama, email, dan password (password lama wajib bila ganti) |
@@ -252,8 +254,9 @@ diganti, berkas lama dihapus supaya penyimpanan tidak menumpuk.
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | POST | `/struk` | ✔ | simpan struk pembayaran (upsert per pesanan) |
-| GET | `/struk` | ✔ | daftar struk; parameter `q` |
+| GET | `/struk` | ✔ | daftar struk; parameter `q` (cocokkan `nama_berkas` dan `catatan`) |
 | GET | `/struk/{struk_id}` | ✔ pemilik | detail struk |
+| PUT | `/struk/{struk_id}` | ✔ pemilik | ubah catatan struk (404 jika tidak ditemukan, 403 jika bukan pemilik) |
 | DELETE | `/struk/{struk_id}` | ✔ pemilik | hapus struk |
 
 ### 6.7 Laporan dan Toko
@@ -276,7 +279,7 @@ diganti, berkas lama dihapus supaya penyimpanan tidak menumpuk.
 | GET | `/ai/ringkasan-penjualan` | ✔ penjual | ringkasan penjualan untuk dashboard |
 | GET | `/ai/dampakku` | ✔ | dampak penjualan surplus pembeli |
 
-Total **53 endpoint** pada 8 router. Kode status galat mengikuti SRS 4.4: `400` validasi, `401` autentikasi, `403` akses terlarang, `404` tidak ditemukan, `503` layanan belum dikonfigurasi (mis. kunci AI kosong).
+Total **54 endpoint** pada 8 router. Kode status galat mengikuti SRS 4.4: `400` validasi, `401` autentikasi, `403` akses terlarang, `404` tidak ditemukan, `503` layanan belum dikonfigurasi (mis. kunci AI kosong).
 
 ## 7. Contoh Alur (curl)
 
@@ -313,7 +316,7 @@ curl -s -X POST "http://127.0.0.1:8000/pesanan/bayar/<payment_code>"
 | `checkout_sessions` | id, user_id, payment_code, payment_expires_at, status | → `users`; induk banyak `orders` |
 | `ulasan` | id, user_id, product_id, order_id, rating, komentar | → `users`, `products`, `orders` |
 | `favorit` | id, user_id, product_id, catatan | unik pada (`user_id`, `product_id`) |
-| `struk` | id, user_id, order_id, nama_berkas, total_harga, dibuat_pada | → `users`, `orders` |
+| `struk` | id, user_id, order_id, nama_berkas, total_harga, catatan, dibuat_pada | → `users`, `orders` |
 | `refresh_tokens` | id, user_id, token, kedaluwarsa_pada | → `users` |
 
 ## 9. Pembayaran QR Simulasi
@@ -351,7 +354,7 @@ curl -s -X POST "http://127.0.0.1:8000/pesanan/bayar/<payment_code>"
 ```bash
 docker compose stop tunnel
 docker compose --profile named up -d tunnel-named
-curl -s https://habisin.my.id/health
+curl -s https://api.habisin.my.id/health
 ```
 
 Membutuhkan `cloudflared/config.yml` (salin dari `cloudflared/config.example.yml`) dan berkas kredensial tunnel. Keduanya **tidak** di-commit.

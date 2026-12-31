@@ -1,17 +1,21 @@
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2.id_token import verify_oauth2_token
 from jose import JWTError, jwt
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
-from ..config import JWT_SECRET, REFRESH_TOKEN_DAYS
+from ..config import GOOGLE_CLIENT_ID, JWT_SECRET, REFRESH_TOKEN_DAYS
 from ..security import ALGORITHM
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import RefreshToken, User
-from ..schemas import LoginIn, ProfileUpdate, RegisterIn, TokenOut
+from ..schemas import GoogleLoginIn, LoginIn, ProfileUpdate, RegisterIn, TokenOut
 from ..security import access_token, hash_password, refresh_token, verify_password
 from .orders import current_user
 
@@ -30,6 +34,52 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == data.email))
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(401, "Email atau password salah")
+    return issue_tokens(user, db)
+
+
+def verify_google_id_token(token: str) -> dict:
+    """Verifikasi ID token Google sebelum memakai datanya untuk login."""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "Login Google belum dikonfigurasi")
+    try:
+        payload = verify_oauth2_token(token, GoogleRequest(), audience=GOOGLE_CLIENT_ID)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(401, "Token Google tidak valid") from exc
+    except GoogleAuthError as exc:
+        raise HTTPException(503, "Verifikasi token Google gagal") from exc
+
+    email = payload.get("email")
+    if (
+        payload.get("email_verified") is not True
+        or not isinstance(email, str)
+        or not email.strip()
+        or not isinstance(payload.get("sub"), str)
+        or not payload["sub"].strip()
+    ):
+        raise HTTPException(401, "Token Google tidak valid")
+    return payload
+
+
+@router.post("/google", response_model=TokenOut)
+def login_google(data: GoogleLoginIn, db: Session = Depends(get_db)):
+    """Login dengan Google ID token; akun baru default sebagai pembeli."""
+    payload = verify_google_id_token(data.id_token.strip())
+    email = payload["email"].strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    if not user:
+        nama = str(payload.get("name") or email.split("@", 1)[0] or "Pengguna Google").strip()
+        if len(nama) < 2:
+            nama = "Pengguna Google"
+        user = User(
+            nama=nama[:120],
+            email=email,
+            # Akun Google tidak memiliki password yang diketahui pengguna.
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            peran="pembeli",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
     return issue_tokens(user, db)
 
 # Folder penyimpanan berkas lokal untuk foto profil (media/avatars).

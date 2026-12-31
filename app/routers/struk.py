@@ -8,8 +8,8 @@ bergantung pada berkas lokal saja.
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -26,12 +26,29 @@ class StrukIn(BaseModel):
     order_id: int
 
 
+class StrukUpdate(BaseModel):
+    catatan: str = Field(default="", max_length=500)
+
+
+class StrukOut(BaseModel):
+    id: int
+    order_id: int
+    nama_berkas: str
+    total_harga: int
+    catatan: str = ""
+    dibuat_pada: datetime
+    isi: str | None = None
+
+    model_config = {"from_attributes": True}
+
+
 def ringkas(struk: Struk) -> dict:
     return {
         "id": struk.id,
         "order_id": struk.order_id,
         "nama_berkas": struk.nama_berkas,
         "total_harga": struk.total_harga,
+        "catatan": struk.catatan or "",
         "dibuat_pada": struk.dibuat_pada,
     }
 
@@ -57,7 +74,7 @@ def isi_struk(order: Order, produk: Product | None, waktu: datetime) -> str:
     )
 
 
-@router.post("")
+@router.post("", response_model=StrukOut)
 def simpan_struk(data: StrukIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     order = db.get(Order, data.order_id)
     if not order or order.user_id != user.id:
@@ -80,6 +97,7 @@ def simpan_struk(data: StrukIn, user: User = Depends(current_user), db: Session 
             nama_berkas=nama_berkas,
             isi=isi,
             total_harga=order.total_harga,
+            catatan="",
             dibuat_pada=waktu,
         )
         db.add(struk)
@@ -88,20 +106,35 @@ def simpan_struk(data: StrukIn, user: User = Depends(current_user), db: Session 
     return {**ringkas(struk), "isi": struk.isi}
 
 
-@router.get("")
+@router.get("", response_model=list[StrukOut])
 def daftar_struk(q: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
     query = select(Struk).where(Struk.user_id == user.id)
-    if q.strip():
-        query = query.where(Struk.nama_berkas.ilike(f"%{q.strip()}%"))
+    term = q.strip()
+    if term:
+        pola = f"%{term}%"
+        query = query.where(or_(Struk.nama_berkas.ilike(pola), Struk.catatan.ilike(pola)))
     rows = list(db.scalars(query.order_by(Struk.dibuat_pada.desc(), Struk.id.desc())).all())
     return [ringkas(x) for x in rows]
 
 
-@router.get("/{struk_id}")
+@router.get("/{struk_id}", response_model=StrukOut)
 def detail_struk(struk_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     struk = db.get(Struk, struk_id)
     if not struk or struk.user_id != user.id:
         raise HTTPException(404, "Struk tidak ditemukan")
+    return {**ringkas(struk), "isi": struk.isi}
+
+
+@router.put("/{struk_id}", response_model=StrukOut)
+def ubah_struk(struk_id: int, data: StrukUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    struk = db.get(Struk, struk_id)
+    if not struk:
+        raise HTTPException(404, "Struk tidak ditemukan")
+    if struk.user_id != user.id:
+        raise HTTPException(403, "Anda tidak memiliki akses ke struk ini")
+    struk.catatan = data.catatan.strip()
+    db.commit()
+    db.refresh(struk)
     return {**ringkas(struk), "isi": struk.isi}
 
 
