@@ -5,12 +5,13 @@ import re
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from ..config import GEMINI_API_KEY, N8N_RAG_TIMEOUT_SECONDS, N8N_RAG_URL
 from ..database import get_db
+from ..ml.classifier import InvalidImageError, classify_photo
 from ..models import CartItem, Order, Product, User
 from .orders import current_user
 
@@ -431,3 +432,51 @@ async def ask_cart(
         "dari_gemini": answer != fallback,
         "catatan": WARNING,
     }
+
+
+PHOTO_MAX_BYTES = 10 * 1024 * 1024
+PHOTO_SIGNATURES = {
+    "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    "image/png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+}
+
+
+class PhotoCheckResponse(BaseModel):
+    jenis: str
+    label: str
+    keyakinan: float
+    yakin: bool
+    pesan: str
+
+
+@router.post("/cek-foto", response_model=PhotoCheckResponse)
+async def check_photo(
+    jenis: str = Form(...),
+    foto: UploadFile = File(...),
+    user: User = Depends(current_user),
+):
+    """Cek kesegaran buah/sayur atau tebak kategori makanan dari foto produk (khusus penjual)."""
+    seller_only(user)
+
+    normalized = jenis.strip().lower()
+    if normalized not in {"buah", "makanan"}:
+        raise HTTPException(400, "Jenis harus 'buah' atau 'makanan'")
+
+    content_type = (foto.content_type or "").lower()
+    if content_type not in PHOTO_SIGNATURES:
+        raise HTTPException(415, "Format foto harus JPG atau PNG")
+
+    content = await foto.read(PHOTO_MAX_BYTES + 1)
+    if not content:
+        raise HTTPException(400, "Berkas foto kosong")
+    if len(content) > PHOTO_MAX_BYTES:
+        raise HTTPException(413, "Ukuran foto maksimal 10 MB")
+    if not PHOTO_SIGNATURES[content_type](content):
+        raise HTTPException(415, "Isi file bukan gambar JPG/PNG yang valid")
+
+    try:
+        return await asyncio.to_thread(classify_photo, normalized, content)
+    except InvalidImageError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(503, "Model AI cek foto belum tersedia") from exc
