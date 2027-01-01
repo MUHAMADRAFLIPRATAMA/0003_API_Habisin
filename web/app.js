@@ -247,6 +247,18 @@ async function halamanBeranda() {
 
       <div class="chips" id="chips" role="group" aria-label="Filter jenis makanan"></div>
 
+      <section class="ai-card cek-foto-card">
+        <div class="ai-card-head">
+          <h2>Cari & cek foto dengan AI</h2>
+          <span class="ai-badge">AI</span>
+        </div>
+        <p>Unggah foto buah/sayur untuk cek tampilan kesegaran, atau foto makanan untuk mencari produk serupa di katalog.</p>
+        <div class="cek-foto-actions">
+          <a class="btn btn-primary btn-sm" href="#/ai">Coba cek foto</a>
+          ${state.me && state.me.peran === 'penjual' ? '<a class="btn btn-soft btn-sm" href="#/penjual">Dashboard penjual</a>' : ''}
+        </div>
+      </section>
+
       <div class="section-head">
         <h2>Produk tersedia</h2>
         <span id="jumlahProduk"></span>
