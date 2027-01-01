@@ -19,11 +19,29 @@ def export_orders(user: User=Depends(current_user), db: Session=Depends(get_db))
 @router.get('/toko')
 def shops(db:Session=Depends(get_db)):
     sellers=db.scalars(select(User).where(User.peran=='penjual').order_by(User.nama)).all()
-    return [{'id':s.id,'nama':s.nama,'produk':list(db.scalars(select(Product).where(Product.penjual_id==s.id,Product.stok>0)).all())} for s in sellers]
+    return [
+        {
+            'id': s.id,
+            'nama': s.nama,
+            'alamat': s.alamat,
+            'latitude': s.latitude,
+            'longitude': s.longitude,
+            'produk': list(db.scalars(select(Product).where(Product.penjual_id==s.id,Product.stok>0)).all()),
+        }
+        for s in sellers
+    ]
 
 @router.get('/toko/{seller_id}')
 def shop(seller_id:int, db:Session=Depends(get_db)):
     seller=db.get(User,seller_id)
-    if not seller or seller.peran!='penjual': return {'nama':None,'produk':[]}
+    if not seller or seller.peran!='penjual':
+        return {'nama':None,'alamat':None,'latitude':None,'longitude':None,'produk':[]}
     products=db.scalars(select(Product).where(Product.penjual_id==seller_id,Product.stok>0)).all()
-    return {'id':seller.id,'nama':seller.nama,'produk':products}
+    return {
+        'id': seller.id,
+        'nama': seller.nama,
+        'alamat': seller.alamat,
+        'latitude': seller.latitude,
+        'longitude': seller.longitude,
+        'produk': products,
+    }

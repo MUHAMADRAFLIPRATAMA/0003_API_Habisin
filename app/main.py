@@ -30,6 +30,14 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE orders ADD COLUMN payment_expires_at DATETIME NULL"))
     if "checkout_session_id" not in order_columns:
         connection.execute(text("ALTER TABLE orders ADD COLUMN checkout_session_id INTEGER NULL"))
+    if inspect(engine).has_table("users"):
+        user_columns = {column["name"] for column in inspect(engine).get_columns("users")}
+        if "alamat" not in user_columns:
+            connection.execute(text("ALTER TABLE users ADD COLUMN alamat VARCHAR(255) NULL DEFAULT NULL"))
+        if "latitude" not in user_columns:
+            connection.execute(text("ALTER TABLE users ADD COLUMN latitude DOUBLE NULL DEFAULT NULL"))
+        if "longitude" not in user_columns:
+            connection.execute(text("ALTER TABLE users ADD COLUMN longitude DOUBLE NULL DEFAULT NULL"))
     if inspect(engine).has_table("struk"):
         struk_columns = {column["name"] for column in inspect(engine).get_columns("struk")}
         if "catatan" not in struk_columns:

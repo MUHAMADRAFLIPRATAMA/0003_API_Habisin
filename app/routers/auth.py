@@ -15,7 +15,7 @@ from ..security import ALGORITHM
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import RefreshToken, User
-from ..schemas import GoogleLoginIn, LoginIn, ProfileUpdate, RegisterIn, TokenOut
+from ..schemas import GoogleLoginIn, LoginIn, ProfileUpdate, RegisterIn, TokenOut, UserOut
 from ..security import access_token, hash_password, refresh_token, verify_password
 from .orders import current_user
 
@@ -25,7 +25,19 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def register(data: RegisterIn, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == data.email)):
         raise HTTPException(409, "Email sudah terdaftar")
-    user = User(nama=data.nama, email=data.email, password_hash=hash_password(data.password), peran=data.peran)
+    is_penjual = data.peran == "penjual"
+    alamat = (data.alamat.strip() or None) if (is_penjual and data.alamat is not None) else None
+    latitude = data.latitude if is_penjual else None
+    longitude = data.longitude if is_penjual else None
+    user = User(
+        nama=data.nama,
+        email=data.email,
+        password_hash=hash_password(data.password),
+        peran=data.peran,
+        alamat=alamat,
+        latitude=latitude,
+        longitude=longitude,
+    )
     db.add(user); db.commit(); db.refresh(user)
     return issue_tokens(user, db)
 
@@ -101,17 +113,20 @@ def profil_out(user: User) -> dict:
         "email": user.email,
         "peran": user.peran,
         "foto_url": f"/media{user.foto_url}" if user.foto_url else None,
+        "alamat": user.alamat,
+        "latitude": user.latitude,
+        "longitude": user.longitude,
     }
 
 
-@router.get("/me")
+@router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return profil_out(user)
 
 
-@router.put("/me")
+@router.put("/me", response_model=UserOut)
 def ubah_profil(data: ProfileUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Memperbarui nama, email, dan password pemilik akun."""
+    """Memperbarui nama, email, lokasi toko, dan password pemilik akun."""
     email_lain = db.scalar(select(User).where(User.email == data.email, User.id != user.id))
     if email_lain:
         raise HTTPException(409, "Email sudah dipakai akun lain")
@@ -123,12 +138,18 @@ def ubah_profil(data: ProfileUpdate, user: User = Depends(current_user), db: Ses
 
     user.nama = data.nama.strip()
     user.email = data.email
+    if "alamat" in data.model_fields_set:
+        user.alamat = (data.alamat.strip() or None) if data.alamat is not None else None
+    if "latitude" in data.model_fields_set:
+        user.latitude = data.latitude
+    if "longitude" in data.model_fields_set:
+        user.longitude = data.longitude
     db.commit()
     db.refresh(user)
     return profil_out(user)
 
 
-@router.post("/me/foto")
+@router.post("/me/foto", response_model=UserOut)
 async def unggah_foto(file: UploadFile = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Menyimpan foto profil ke berkas lokal di media/avatars lalu mengembalikan URL-nya."""
     aturan = AVATAR_TIPE.get(file.content_type or "")
@@ -160,7 +181,7 @@ async def unggah_foto(file: UploadFile = File(...), user: User = Depends(current
     return profil_out(user)
 
 
-@router.delete("/me/foto")
+@router.delete("/me/foto", response_model=UserOut)
 def hapus_foto(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Menghapus foto profil dari penyimpanan lokal."""
     if user.foto_url:

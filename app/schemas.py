@@ -7,6 +7,9 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8)
     peran: Literal["pembeli", "penjual"] = "pembeli"
+    alamat: str | None = Field(default=None, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 class LoginIn(BaseModel):
     email: EmailStr
@@ -21,6 +24,21 @@ class ProfileUpdate(BaseModel):
     email: EmailStr
     password_lama: str | None = None
     password_baru: str | None = Field(default=None, min_length=8)
+    alamat: str | None = Field(default=None, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class UserOut(BaseModel):
+    id: int
+    nama: str
+    email: EmailStr
+    peran: Literal["pembeli", "penjual"]
+    foto_url: str | None = None
+    alamat: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    model_config = {"from_attributes": True}
 
 
 class TokenOut(BaseModel):
@@ -62,6 +80,9 @@ class ProductIn(BaseModel):
 class ProductOut(ProductIn):
     id: int
     penjual_nama: str | None = None
+    penjual_alamat: str | None = None
+    penjual_lat: float | None = None
+    penjual_lng: float | None = None
     model_config = {"from_attributes": True}
 
 class OrderCreate(BaseModel):

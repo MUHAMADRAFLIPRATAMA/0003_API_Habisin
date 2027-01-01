@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, Double, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -14,6 +14,9 @@ class User(Base):
     peran: Mapped[str] = mapped_column(Enum(*ROLE_VALUES), default="pembeli")
     # Foto profil disimpan sebagai berkas di folder media/avatars (penyimpanan lokal).
     foto_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    alamat: Mapped[str | None] = mapped_column(String(255), nullable=True, default=None)
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True, default=None)
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True, default=None)
     dibuat_pada: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class RefreshToken(Base):
@@ -41,6 +44,18 @@ class Product(Base):
     @property
     def penjual_nama(self) -> str | None:
         return self.penjual.nama if self.penjual else None
+
+    @property
+    def penjual_alamat(self) -> str | None:
+        return self.penjual.alamat if self.penjual else None
+
+    @property
+    def penjual_lat(self) -> float | None:
+        return self.penjual.latitude if self.penjual else None
+
+    @property
+    def penjual_lng(self) -> float | None:
+        return self.penjual.longitude if self.penjual else None
 
 class CheckoutSession(Base):
     __tablename__ = "checkout_sessions"
