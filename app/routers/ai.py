@@ -455,8 +455,8 @@ async def check_photo(
     foto: UploadFile = File(...),
     user: User = Depends(current_user),
 ):
-    """Cek kesegaran buah/sayur atau tebak kategori makanan dari foto produk (khusus penjual)."""
-    seller_only(user)
+    """Cek kesegaran buah/sayur atau tebak kategori makanan dari foto (pembeli dan penjual)."""
+    authenticated_only(user)
 
     normalized = jenis.strip().lower()
     if normalized not in {"buah", "makanan"}:

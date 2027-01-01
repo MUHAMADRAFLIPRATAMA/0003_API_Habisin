@@ -872,10 +872,11 @@ async function halamanAi() {
   tandaiNav('beranda');
   if (!state.token) return halamanMasuk('Masuk dulu untuk memakai Habisin AI.');
 
-  app.innerHTML = `${topBar('Habisin AI', 'Asisten belanja makanan surplus', tombolKembali())}
+  app.innerHTML = `${topBar('Habisin AI', 'Asisten belanja & cek foto makanan', tombolKembali())}
     <section class="page">
+      <div id="cekFotoPanel"></div>
       <div class="stack" id="chatAi">
-        <div class="ai-answer">Halo! Tanya apa saja soal makanan surplus, saran menu, atau isi keranjangmu.</div>
+        <div class="ai-answer">Halo! Kamu bisa unggah foto buah/makanan di atas untuk cari produk atau cek tampilan kesegarannya, atau tanya langsung di bawah.</div>
         ${state.aiChat.map((c) => `<div class="ai-answer" style="background:${c.peran === 'saya' ? 'var(--chat-user)' : 'var(--surface)'}">${esc(c.teks)}</div>`).join('')}
       </div>
       <form class="ai-form" id="formAiPenuh">
@@ -883,6 +884,8 @@ async function halamanAi() {
         <button type="submit">Kirim</button>
       </form>
     </section>`;
+
+  renderCekFotoPanel('pembeli');
 
   document.querySelector('#formAiPenuh').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -931,14 +934,16 @@ async function halamanPenjual() {
     </section>`;
 
   muatRingkasanPenjual();
-  renderCekFotoPanel();
+  renderCekFotoPanel('penjual');
   muatProdukPenjual();
   muatPesananPenjual();
 }
 
-function renderCekFotoPanel() {
+function renderCekFotoPanel(mode = null) {
   const wadah = document.querySelector('#cekFotoPanel');
   if (!wadah) return;
+  const activeMode = mode || (location.hash === '#/penjual' ? 'penjual' : 'pembeli');
+  const isPenjualMode = activeMode === 'penjual';
   const cf = state.cekFoto;
   const namaFile = cf.file ? cf.file.name : 'Pilih foto JPG atau PNG';
   const infoFile = cf.file
@@ -952,8 +957,12 @@ function renderCekFotoPanel() {
     const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
     const kelas = !h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok');
     const judul = h.jenis === 'buah'
-      ? (isBusuk ? 'Kondisi: kurang segar' : 'Kondisi: segar')
-      : `Saran kategori: ${h.label}`;
+      ? (isBusuk ? 'Tampilan: kurang segar' : 'Tampilan: segar')
+      : `Terdeteksi: ${h.label}`;
+    const aksiUtama = isPenjualMode
+      ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>`
+      : `${h.jenis === 'makanan' ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
+         <button class="btn btn-soft btn-sm" type="button" data-action="cekFotoTanya">Tanya tips AI</button>`;
     hasilHtml = `
       <div class="cek-foto-result ${kelas}">
         <div class="cek-foto-result-head">
@@ -965,19 +974,24 @@ function renderCekFotoPanel() {
         </div>
         <p>${esc(h.pesan || '')}</p>
         <div class="cek-foto-actions">
-          <button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>
+          ${aksiUtama}
           <button class="btn btn-ghost btn-sm" type="button" data-action="cekFotoReset">Foto ulang</button>
         </div>
       </div>`;
   }
 
+  const judulPanel = isPenjualMode ? 'Cek foto produk' : 'Cari & cek foto makanan';
+  const deskripsiPanel = isPenjualMode
+    ? 'Pilih jenis foto untuk melihat saran kondisi buah/sayur atau tebakan jenis makanan. Hasil hanya saran; kategori tetap bisa diubah manual.'
+    : 'Unggah foto buah/sayur untuk cek tampilan kesegaran atau foto makanan untuk mencari produk serupa. Hasil hanya perkiraan visual, bukan jaminan keamanan konsumsi.';
+
   wadah.innerHTML = `
     <section class="ai-card cek-foto-card">
       <div class="ai-card-head">
-        <h2>Cek foto produk</h2>
+        <h2>${judulPanel}</h2>
         <span class="ai-badge">AI</span>
       </div>
-      <p>Pilih jenis foto untuk melihat saran kondisi buah/sayur atau tebakan jenis makanan. Hasil hanya saran; kategori tetap bisa diubah manual.</p>
+      <p>${deskripsiPanel}</p>
       <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan</button>
@@ -1722,6 +1736,27 @@ document.addEventListener('click', (e) => {
     pilihFileCekFoto(null);
     const input = document.querySelector('#inputCekFoto');
     if (input) input.value = '';
+  }
+
+  if (action === 'cekFotoCari') {
+    const h = state.cekFoto.hasil;
+    if (h && h.label) {
+      state.q = h.label;
+      state.jenis = 'semua';
+      location.hash = '#/beranda';
+    }
+  }
+
+  if (action === 'cekFotoTanya') {
+    const h = state.cekFoto.hasil;
+    const input = document.querySelector('#aiPenuh');
+    const form = document.querySelector('#formAiPenuh');
+    if (h && input && form) {
+      input.value = h.jenis === 'buah'
+        ? `Ciri-ciri fisik apa yang perlu saya periksa pada buah/sayur yang terlihat ${h.label === 'busuk' ? 'kurang segar' : 'segar'} sebelum dibeli atau dimakan?`
+        : `Tips menyimpan dan memeriksa tampilan ${h.label} sebelum dikonsumsi?`;
+      form.requestSubmit();
+    }
   }
 
   if (action === 'cekFotoPakai') {

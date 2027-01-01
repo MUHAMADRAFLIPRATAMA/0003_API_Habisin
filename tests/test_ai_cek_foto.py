@@ -143,14 +143,23 @@ class AiCekFotoEndpointTests(unittest.TestCase):
         )
         self.assertIn(res.status_code, (401, 403))
 
-    def test_cek_foto_bukan_penjual(self):
-        res = self.client.post(
-            "/ai/cek-foto",
-            headers=self.buyer_headers,
-            data={"jenis": "buah"},
-            files={"foto": ("apel.png", _minimal_png_bytes(), "image/png")},
-        )
-        self.assertEqual(res.status_code, 403)
+    def test_cek_foto_pembeli_diizinkan(self):
+        mock_segar = {
+            "jenis": "buah",
+            "label": "segar",
+            "keyakinan": 85.0,
+            "yakin": True,
+            "pesan": classifier.build_message("buah", "segar", True),
+        }
+        with patch("app.routers.ai.classify_photo", return_value=mock_segar):
+            res = self.client.post(
+                "/ai/cek-foto",
+                headers=self.buyer_headers,
+                data={"jenis": "buah"},
+                files={"foto": ("apel.png", _minimal_png_bytes(), "image/png")},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["label"], "segar")
 
     def test_cek_foto_jenis_salah(self):
         res = self.client.post(
