@@ -463,11 +463,8 @@ class PhotoCheckResponse(BaseModel):
 async def check_photo(
     jenis: str = Form(...),
     foto: UploadFile = File(...),
-    user: User = Depends(current_user),
 ):
-    """Cek kesegaran buah/sayur, tebak kategori makanan, atau estimasi kalori dari foto (pembeli dan penjual)."""
-    authenticated_only(user)
-
+    """Cek kesegaran buah/sayur, tebak kategori makanan, atau estimasi kalori dari foto (publik)."""
     normalized = jenis.strip().lower()
     if normalized not in {"buah", "makanan", "kalori"}:
         raise HTTPException(400, "Jenis harus 'buah', 'makanan', atau 'kalori'")

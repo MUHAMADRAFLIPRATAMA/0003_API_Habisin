@@ -882,7 +882,6 @@ async function halamanTokoDetail(id) {
 
 async function halamanAi() {
   tandaiNav('beranda');
-  if (!state.token) return halamanMasuk('Masuk dulu untuk memakai Habisin AI.');
 
   app.innerHTML = `${topBar('Habisin AI', 'Asisten belanja & cek foto makanan', tombolKembali())}
     <section class="page">
