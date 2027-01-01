@@ -252,7 +252,7 @@ async function halamanBeranda() {
           <h2>Cari & cek foto dengan AI</h2>
           <span class="ai-badge">AI</span>
         </div>
-        <p>Unggah foto buah/sayur untuk cek tampilan kesegaran, atau foto makanan untuk mencari produk serupa di katalog.</p>
+        <p>Unggah foto buah/sayur untuk cek tampilan kesegaran, foto makanan untuk cari produk serupa, atau cek perkiraan kalori &amp; nutrisi.</p>
         <div class="cek-foto-actions">
           <a class="btn btn-primary btn-sm" href="#/ai">Coba cek foto</a>
           ${state.me && state.me.peran === 'penjual' ? '<a class="btn btn-soft btn-sm" href="#/penjual">Dashboard penjual</a>' : ''}
@@ -965,12 +965,23 @@ function renderCekFotoPanel(mode = null) {
   let hasilHtml = '';
   if (cf.hasil) {
     const h = cf.hasil;
+    const isKalori = h.jenis === 'kalori';
     const pct = Math.max(0, Math.min(100, Number(h.keyakinan) || 0));
     const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
-    const kelas = !h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok');
-    const judul = h.jenis === 'buah'
-      ? (isBusuk ? 'Tampilan: kurang segar' : 'Tampilan: segar')
-      : `Terdeteksi: ${h.label}`;
+    const kelas = isKalori ? 'ok' : (!h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok'));
+    const judul = isKalori
+      ? 'Perkiraan nutrisi (per 100g)'
+      : (h.jenis === 'buah'
+        ? (isBusuk ? 'Tampilan: kurang segar' : 'Tampilan: segar')
+        : `Terdeteksi: ${h.label}`);
+    const n = h.nutrisi;
+    const nutrisiHtml = n ? `
+      <div class="cek-foto-nutrisi">
+        <div class="cek-foto-nutrisi-item"><strong>${Number(n.calories || 0).toLocaleString('id-ID')} kkal</strong><small>Kalori</small></div>
+        <div class="cek-foto-nutrisi-item"><strong>${Number(n.protein || 0).toLocaleString('id-ID')} g</strong><small>Protein</small></div>
+        <div class="cek-foto-nutrisi-item"><strong>${Number(n.fat || 0).toLocaleString('id-ID')} g</strong><small>Lemak</small></div>
+        <div class="cek-foto-nutrisi-item"><strong>${Number(n.carbs || 0).toLocaleString('id-ID')} g</strong><small>Karbo</small></div>
+      </div>` : '';
     const aksiUtama = isPenjualMode
       ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>`
       : `${h.jenis === 'makanan' ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
@@ -979,11 +990,12 @@ function renderCekFotoPanel(mode = null) {
       <div class="cek-foto-result ${kelas}">
         <div class="cek-foto-result-head">
           <strong>${esc(judul)}</strong>
-          <span class="cek-foto-pct">${pct.toLocaleString('id-ID')}%</span>
+          ${isKalori ? '' : `<span class="cek-foto-pct">${pct.toLocaleString('id-ID')}%</span>`}
         </div>
-        <div class="cek-foto-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+        ${isKalori ? '' : `<div class="cek-foto-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
           <span style="width:${pct}%"></span>
-        </div>
+        </div>`}
+        ${nutrisiHtml}
         <p>${esc(h.pesan || '')}</p>
         <div class="cek-foto-actions">
           ${aksiUtama}
@@ -994,8 +1006,8 @@ function renderCekFotoPanel(mode = null) {
 
   const judulPanel = isPenjualMode ? 'Cek foto produk' : 'Cari & cek foto makanan';
   const deskripsiPanel = isPenjualMode
-    ? 'Pilih jenis foto untuk melihat saran kondisi buah/sayur atau tebakan jenis makanan. Hasil hanya saran; kategori tetap bisa diubah manual.'
-    : 'Unggah foto buah/sayur untuk cek tampilan kesegaran atau foto makanan untuk mencari produk serupa. Hasil hanya perkiraan visual, bukan jaminan keamanan konsumsi.';
+    ? 'Pilih jenis foto untuk melihat saran kondisi buah/sayur, jenis makanan, atau perkiraan kalori. Hasil hanya saran; kategori tetap bisa diubah manual.'
+    : 'Unggah foto buah/sayur untuk cek tampilan kesegaran, makanan untuk cari produk serupa, atau kalori untuk perkiraan nutrisi per 100g.';
 
   wadah.innerHTML = `
     <section class="ai-card cek-foto-card">
@@ -1007,6 +1019,7 @@ function renderCekFotoPanel(mode = null) {
       <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan</button>
+        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="kalori" aria-pressed="${cf.jenis === 'kalori'}">Kalori</button>
       </div>
       <label class="cek-foto-picker" for="inputCekFoto">
         <span class="cek-foto-preview">
@@ -1732,7 +1745,7 @@ document.addEventListener('click', (e) => {
 
   if (action === 'cekFotoJenis') {
     const jenisBaru = tombol.dataset.cekJenis;
-    if (jenisBaru === 'buah' || jenisBaru === 'makanan') {
+    if (jenisBaru === 'buah' || jenisBaru === 'makanan' || jenisBaru === 'kalori') {
       state.cekFoto.jenis = jenisBaru;
       state.cekFoto.hasil = null;
       state.cekFoto.error = '';
@@ -1764,9 +1777,13 @@ document.addEventListener('click', (e) => {
     const input = document.querySelector('#aiPenuh');
     const form = document.querySelector('#formAiPenuh');
     if (h && input && form) {
-      input.value = h.jenis === 'buah'
-        ? `Ciri-ciri fisik apa yang perlu saya periksa pada buah/sayur yang terlihat ${h.label === 'busuk' ? 'kurang segar' : 'segar'} sebelum dibeli atau dimakan?`
-        : `Tips menyimpan dan memeriksa tampilan ${h.label} sebelum dikonsumsi?`;
+      if (h.jenis === 'kalori' && h.nutrisi) {
+        input.value = `Dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa saran porsi atau pelengkap makanan yang seimbang?`;
+      } else {
+        input.value = h.jenis === 'buah'
+          ? `Ciri-ciri fisik apa yang perlu saya periksa pada buah/sayur yang terlihat ${h.label === 'busuk' ? 'kurang segar' : 'segar'} sebelum dibeli atau dimakan?`
+          : `Tips menyimpan dan memeriksa tampilan ${h.label} sebelum dikonsumsi?`;
+      }
       form.requestSubmit();
     }
   }

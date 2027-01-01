@@ -441,12 +441,22 @@ PHOTO_SIGNATURES = {
 }
 
 
+class NutritionEstimate(BaseModel):
+    calories: float
+    protein: float
+    fat: float
+    carbs: float
+    satuan: str = "per 100g"
+    sumber: str = "model_foto"
+
+
 class PhotoCheckResponse(BaseModel):
     jenis: str
     label: str
     keyakinan: float
     yakin: bool
     pesan: str
+    nutrisi: NutritionEstimate | None = None
 
 
 @router.post("/cek-foto", response_model=PhotoCheckResponse)
@@ -455,12 +465,12 @@ async def check_photo(
     foto: UploadFile = File(...),
     user: User = Depends(current_user),
 ):
-    """Cek kesegaran buah/sayur atau tebak kategori makanan dari foto (pembeli dan penjual)."""
+    """Cek kesegaran buah/sayur, tebak kategori makanan, atau estimasi kalori dari foto (pembeli dan penjual)."""
     authenticated_only(user)
 
     normalized = jenis.strip().lower()
-    if normalized not in {"buah", "makanan"}:
-        raise HTTPException(400, "Jenis harus 'buah' atau 'makanan'")
+    if normalized not in {"buah", "makanan", "kalori"}:
+        raise HTTPException(400, "Jenis harus 'buah', 'makanan', atau 'kalori'")
 
     content_type = (foto.content_type or "").lower()
     if content_type not in PHOTO_SIGNATURES:

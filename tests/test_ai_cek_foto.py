@@ -116,13 +116,21 @@ class AiCekFotoEndpointTests(unittest.TestCase):
         self.assertIn("isi manual", res.json()["pesan"].lower())
         self.assertNotIn("aman dimakan", res.json()["pesan"].lower())
 
-        # Makanan
+        # Makanan + nutrisi
         mock_makanan = {
             "jenis": "makanan",
             "label": "Nasi Goreng",
             "keyakinan": 88.5,
             "yakin": True,
             "pesan": classifier.build_message("makanan", "Nasi Goreng", True),
+            "nutrisi": {
+                "calories": 250.0,
+                "protein": 8.0,
+                "fat": 9.0,
+                "carbs": 35.0,
+                "satuan": "per 100g",
+                "sumber": "tabel_kalori",
+            },
         }
         with patch("app.routers.ai.classify_photo", return_value=mock_makanan):
             res = self.client.post(
@@ -134,6 +142,35 @@ class AiCekFotoEndpointTests(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["label"], "Nasi Goreng")
         self.assertTrue(res.json()["yakin"])
+        self.assertEqual(res.json()["nutrisi"]["calories"], 250.0)
+
+        # Kalori
+        nutrisi_kalori = {
+            "calories": 310.5,
+            "protein": 12.2,
+            "fat": 11.4,
+            "carbs": 38.0,
+            "satuan": "per 100g",
+            "sumber": "model_foto",
+        }
+        mock_kalori = {
+            "jenis": "kalori",
+            "label": "Estimasi nutrisi",
+            "keyakinan": 0.0,
+            "yakin": True,
+            "pesan": classifier.build_message("kalori", "Estimasi nutrisi", True, nutrisi_kalori),
+            "nutrisi": nutrisi_kalori,
+        }
+        with patch("app.routers.ai.classify_photo", return_value=mock_kalori):
+            res = self.client.post(
+                "/ai/cek-foto",
+                headers=self.buyer_headers,
+                data={"jenis": "kalori"},
+                files={"foto": ("nasi.png", _minimal_png_bytes(), "image/png")},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["jenis"], "kalori")
+        self.assertEqual(res.json()["nutrisi"]["protein"], 12.2)
 
     def test_cek_foto_belum_login(self):
         res = self.client.post(
@@ -215,7 +252,7 @@ class RealModelTests(unittest.TestCase):
     def test_model_asli_output_cocok_dengan_label_dan_inferensi(self):
         png_bytes = _make_png_bytes(64, 64)
 
-        for jenis, expected_count in (("buah", 2), ("makanan", 13)):
+        for jenis, expected_count in (("buah", 2), ("makanan", 222)):
             model = classifier.get_model(jenis)
             self.assertEqual(model.output_size, len(model.labels))
             self.assertEqual(len(model.labels), expected_count)
@@ -230,6 +267,14 @@ class RealModelTests(unittest.TestCase):
             self.assertLessEqual(result["keyakinan"], 100.0)
             self.assertEqual(result["yakin"], result["keyakinan"] >= 70.0)
             self.assertNotIn("aman dimakan", result["pesan"].lower())
+
+        kalori_model = classifier.get_kalori_model()
+        self.assertEqual(len(kalori_model.outputs), 4)
+        self.assertIs(classifier.get_kalori_model(), kalori_model)
+        kalori_res = classifier.classify_photo("kalori", png_bytes)
+        self.assertEqual(kalori_res["jenis"], "kalori")
+        for field in ("calories", "protein", "fat", "carbs"):
+            self.assertGreaterEqual(kalori_res["nutrisi"][field], 0.0)
 
 
 if __name__ == "__main__":
