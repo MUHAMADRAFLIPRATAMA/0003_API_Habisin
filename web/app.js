@@ -1006,8 +1006,8 @@ function renderCekFotoPanel(mode = null) {
 
   const judulPanel = isPenjualMode ? 'Cek foto produk' : 'Cari & cek foto makanan';
   const deskripsiPanel = isPenjualMode
-    ? 'Pilih jenis foto untuk melihat saran kondisi buah/sayur, jenis makanan, atau perkiraan kalori. Hasil hanya saran; kategori tetap bisa diubah manual.'
-    : 'Unggah foto buah/sayur untuk cek tampilan kesegaran, makanan untuk cari produk serupa, atau kalori untuk perkiraan nutrisi per 100g.';
+    ? 'Pilih jenis foto untuk melihat saran kondisi buah/sayur atau tebakan jenis makanan sekaligus perkiraan kalori. Hasil hanya saran; kategori tetap bisa diubah manual.'
+    : 'Unggah foto buah/sayur untuk cek tampilan kesegaran, atau foto makanan untuk cari produk serupa sekaligus perkiraan kalori & nutrisi per 100g.';
 
   wadah.innerHTML = `
     <section class="ai-card cek-foto-card">
@@ -1018,8 +1018,7 @@ function renderCekFotoPanel(mode = null) {
       <p>${deskripsiPanel}</p>
       <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
-        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan</button>
-        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="kalori" aria-pressed="${cf.jenis === 'kalori'}">Kalori</button>
+        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan &amp; Kalori</button>
       </div>
       <label class="cek-foto-picker" for="inputCekFoto">
         <span class="cek-foto-preview">
@@ -1777,7 +1776,9 @@ document.addEventListener('click', (e) => {
     const input = document.querySelector('#aiPenuh');
     const form = document.querySelector('#formAiPenuh');
     if (h && input && form) {
-      if (h.jenis === 'kalori' && h.nutrisi) {
+      if (h.nutrisi && h.jenis === 'makanan') {
+        input.value = `Untuk ${h.label} dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa tips menyimpan, memeriksa tampilan, dan porsi seimbangnya?`;
+      } else if (h.jenis === 'kalori' && h.nutrisi) {
         input.value = `Dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa saran porsi atau pelengkap makanan yang seimbang?`;
       } else {
         input.value = h.jenis === 'buah'
