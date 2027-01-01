@@ -12,6 +12,10 @@ const app = document.querySelector('#app');
 const FOTO_MAKS_MB = 2;
 const FOTO_TIPE = ['image/jpeg', 'image/png', 'image/webp'];
 
+// Batas unggah AI cek foto produk (disamakan dengan validasi server).
+const CEK_FOTO_MAKS_MB = 10;
+const CEK_FOTO_TIPE = ['image/jpeg', 'image/png'];
+
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || '',
   refresh: localStorage.getItem(REFRESH_KEY) || '',
@@ -25,6 +29,14 @@ const state = {
   poll: null,
   aiAnswer: '',
   aiChat: [],
+  cekFoto: {
+    jenis: 'buah',
+    file: null,
+    previewUrl: '',
+    loading: false,
+    hasil: null,
+    error: '',
+  },
 };
 
 /* ---------- util ---------- */
@@ -911,6 +923,7 @@ async function halamanPenjual() {
   app.innerHTML = `${topBar('Dashboard penjual', 'Kelola produk dan pesanan', tombolKembali('#/profil'))}
     <section class="page">
       <div id="ringkasanPenjual"></div>
+      <div id="cekFotoPanel"></div>
       <div class="section-head"><h2>Produk saya</h2><button class="btn btn-soft btn-sm" type="button" data-action="produkBaru">Tambah</button></div>
       <div id="produkPenjual"><div class="skeleton" style="height:120px"></div></div>
       <div class="section-head"><h2>Pesanan masuk</h2><button class="btn btn-ghost btn-sm" type="button" data-action="unduhCsv">Unduh CSV</button></div>
@@ -918,8 +931,129 @@ async function halamanPenjual() {
     </section>`;
 
   muatRingkasanPenjual();
+  renderCekFotoPanel();
   muatProdukPenjual();
   muatPesananPenjual();
+}
+
+function renderCekFotoPanel() {
+  const wadah = document.querySelector('#cekFotoPanel');
+  if (!wadah) return;
+  const cf = state.cekFoto;
+  const namaFile = cf.file ? cf.file.name : 'Pilih foto JPG atau PNG';
+  const infoFile = cf.file
+    ? `${(cf.file.size / (1024 * 1024)).toFixed(2)} MB · siap diperiksa`
+    : `Maksimal ${CEK_FOTO_MAKS_MB} MB`;
+
+  let hasilHtml = '';
+  if (cf.hasil) {
+    const h = cf.hasil;
+    const pct = Math.max(0, Math.min(100, Number(h.keyakinan) || 0));
+    const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
+    const kelas = !h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok');
+    const judul = h.jenis === 'buah'
+      ? (isBusuk ? 'Kondisi: kurang segar' : 'Kondisi: segar')
+      : `Saran kategori: ${h.label}`;
+    hasilHtml = `
+      <div class="cek-foto-result ${kelas}">
+        <div class="cek-foto-result-head">
+          <strong>${esc(judul)}</strong>
+          <span class="cek-foto-pct">${pct.toLocaleString('id-ID')}%</span>
+        </div>
+        <div class="cek-foto-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+          <span style="width:${pct}%"></span>
+        </div>
+        <p>${esc(h.pesan || '')}</p>
+        <div class="cek-foto-actions">
+          <button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="cekFotoReset">Foto ulang</button>
+        </div>
+      </div>`;
+  }
+
+  wadah.innerHTML = `
+    <section class="ai-card cek-foto-card">
+      <div class="ai-card-head">
+        <h2>Cek foto produk</h2>
+        <span class="ai-badge">AI</span>
+      </div>
+      <p>Pilih jenis foto untuk melihat saran kondisi buah/sayur atau tebakan jenis makanan. Hasil hanya saran; kategori tetap bisa diubah manual.</p>
+      <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
+        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
+        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan</button>
+      </div>
+      <label class="cek-foto-picker" for="inputCekFoto">
+        <span class="cek-foto-preview">
+          ${cf.previewUrl ? `<img src="${esc(cf.previewUrl)}" alt="Pratinjau foto">` : 'Foto'}
+        </span>
+        <span class="cek-foto-meta">
+          <strong>${esc(namaFile)}</strong>
+          <small>${esc(infoFile)}</small>
+        </span>
+        <span class="btn btn-ghost btn-sm">Pilih</span>
+      </label>
+      <input id="inputCekFoto" type="file" accept="image/jpeg,image/png" hidden>
+      ${cf.error ? `<p class="form-error">${esc(cf.error)}</p>` : ''}
+      <div class="cek-foto-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-action="cekFotoKirim" ${(!cf.file || cf.loading) ? 'disabled' : ''}>
+          ${cf.loading ? 'Memeriksa...' : 'Cek foto'}
+        </button>
+      </div>
+      ${hasilHtml}
+    </section>`;
+}
+
+function pilihFileCekFoto(file) {
+  const cf = state.cekFoto;
+  if (cf.previewUrl) {
+    URL.revokeObjectURL(cf.previewUrl);
+    cf.previewUrl = '';
+  }
+  cf.hasil = null;
+  cf.error = '';
+
+  if (!file) {
+    cf.file = null;
+    renderCekFotoPanel();
+    return;
+  }
+  if (!CEK_FOTO_TIPE.includes(file.type)) {
+    cf.file = null;
+    cf.error = 'Format foto harus JPG atau PNG.';
+    renderCekFotoPanel();
+    return;
+  }
+  if (file.size > CEK_FOTO_MAKS_MB * 1024 * 1024) {
+    cf.file = null;
+    cf.error = `Ukuran foto maksimal ${CEK_FOTO_MAKS_MB} MB.`;
+    renderCekFotoPanel();
+    return;
+  }
+  cf.file = file;
+  cf.previewUrl = URL.createObjectURL(file);
+  renderCekFotoPanel();
+}
+
+async function kirimCekFoto() {
+  const cf = state.cekFoto;
+  if (!cf.file || cf.loading) return;
+  cf.loading = true;
+  cf.error = '';
+  cf.hasil = null;
+  renderCekFotoPanel();
+
+  const body = new FormData();
+  body.append('jenis', cf.jenis);
+  body.append('foto', cf.file);
+
+  try {
+    cf.hasil = await api('/ai/cek-foto', { method: 'POST', body });
+  } catch (galat) {
+    cf.error = galat.message || 'Gagal memeriksa foto.';
+  } finally {
+    cf.loading = false;
+    renderCekFotoPanel();
+  }
 }
 
 async function muatRingkasanPenjual() {
@@ -992,7 +1126,7 @@ async function muatPesananPenjual() {
 
 function formProduk(p = null) {
   return `
-    <h2>${p ? 'Ubah produk' : 'Produk baru'}</h2>
+    <h2>${p && p.id ? 'Ubah produk' : 'Produk baru'}</h2>
     <form id="formProduk" style="display:flex;flex-direction:column;gap:12px">
       <label class="field"><span>Nama</span><input name="nama" required value="${esc(p ? p.nama : '')}"></label>
       <label class="field"><span>Deskripsi</span><textarea name="deskripsi">${esc(p ? p.deskripsi || '' : '')}</textarea></label>
@@ -1570,6 +1704,38 @@ document.addEventListener('click', (e) => {
     });
   }
 
+  if (action === 'cekFotoJenis') {
+    const jenisBaru = tombol.dataset.cekJenis;
+    if (jenisBaru === 'buah' || jenisBaru === 'makanan') {
+      state.cekFoto.jenis = jenisBaru;
+      state.cekFoto.hasil = null;
+      state.cekFoto.error = '';
+      renderCekFotoPanel();
+    }
+  }
+
+  if (action === 'cekFotoKirim') {
+    kirimCekFoto();
+  }
+
+  if (action === 'cekFotoReset') {
+    pilihFileCekFoto(null);
+    const input = document.querySelector('#inputCekFoto');
+    if (input) input.value = '';
+  }
+
+  if (action === 'cekFotoPakai') {
+    const h = state.cekFoto.hasil;
+    const preset = h && h.jenis === 'makanan'
+      ? { nama: h.yakin ? h.label : '', deskripsi: '', harga_normal: '', harga_diskon: '', stok: '', jenis_makanan: 'makanan', cara_penyimpanan: 'suhu_ruang', batas_konsumsi: '' }
+      : { nama: '', deskripsi: '', harga_normal: '', harga_diskon: '', stok: '', jenis_makanan: 'lainnya', cara_penyimpanan: 'suhu_ruang', batas_konsumsi: '' };
+    bukaSheet(formProduk(preset));
+    document.querySelector('#formProduk').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      simpanProduk(null, ev.target);
+    });
+  }
+
   if (action === 'produkBaru') {
     bukaSheet(formProduk());
     document.querySelector('#formProduk').addEventListener('submit', (ev) => {
@@ -1604,6 +1770,11 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.id === 'inputFoto') {
     unggahFoto(e.target.files && e.target.files[0]);
+    return;
+  }
+
+  if (e.target.id === 'inputCekFoto') {
+    pilihFileCekFoto(e.target.files && e.target.files[0]);
     return;
   }
 

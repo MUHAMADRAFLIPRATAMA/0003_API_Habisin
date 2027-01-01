@@ -983,3 +983,129 @@ button { font-family: inherit; }
 @media (max-width: 380px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10); }
 }
+
+/* ===== AI Cek Foto (Dashboard Penjual) ===== */
+
+.cek-foto-card {
+  gap: var(--space-12);
+}
+
+.cek-foto-jenis {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.cek-foto-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-10);
+  border-radius: var(--radius-14);
+  border: var(--stroke-1) dashed var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.cek-foto-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-10);
+  background: var(--border-soft);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.cek-foto-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cek-foto-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cek-foto-meta strong {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cek-foto-meta small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cek-foto-actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.cek-foto-result {
+  background: var(--surface);
+  border: var(--stroke-1) solid var(--border);
+  border-radius: var(--radius-14);
+  padding: var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.cek-foto-result.ok { border-color: var(--mint); background: var(--green-tint); }
+.cek-foto-result.warn { border-color: var(--amber); background: var(--amber-soft); }
+.cek-foto-result.bad { border-color: var(--red); background: var(--red-soft); }
+
+.cek-foto-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.cek-foto-result-head strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.cek-foto-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+
+.cek-foto-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.cek-foto-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--green);
+}
+
+.cek-foto-result.warn .cek-foto-bar > span { background: var(--amber); }
+.cek-foto-result.bad .cek-foto-bar > span { background: var(--red); }
+
+.cek-foto-result p {
+  font-size: 12px;
+  color: var(--ink2);
+  margin: 0;
+}
