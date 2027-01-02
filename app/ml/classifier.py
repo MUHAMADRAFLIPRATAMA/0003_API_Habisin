@@ -328,6 +328,11 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
 
     mask = max_scores >= YOLO_CONF_THRESHOLD
     if not np.any(mask):
+        best_pos = int(np.argmax(max_scores))
+        if float(max_scores[best_pos]) > 0.0:
+            cid = int(class_ids[best_pos])
+            if 0 <= cid < num_classes:
+                return [_format_lauk_name(model.labels[cid])]
         return []
 
     boxes_xywh = boxes_xywh[mask]
