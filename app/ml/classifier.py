@@ -289,13 +289,27 @@ def _nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[in
     return keep
 
 
+def _letterbox(img: Image.Image, target_size: tuple[int, int]) -> Image.Image:
+    """Resize menjaga rasio asli + padding abu-abu (114, 114, 114) sesuai standar Ultralytics YOLO."""
+    tw, th = target_size
+    iw, ih = img.size
+    if iw == 0 or ih == 0:
+        return img.resize((tw, th), Image.Resampling.LANCZOS)
+    scale = min(tw / iw, th / ih)
+    nw, nh = max(1, round(iw * scale)), max(1, round(ih * scale))
+    resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGB", (tw, th), (114, 114, 114))
+    canvas.paste(resized, ((tw - nw) // 2, (th - nh) // 2))
+    return canvas
+
+
 def detect_lauk(raw_bytes: bytes) -> list[str]:
-    """Deteksi komponen lauk/isi di dalam satu piring memakai YOLO11n TFLite."""
+    """Deteksi komponen lauk/isi di dalam satu piring memakai YOLO11s TFLite."""
     model = get_yolo_model()
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img = ImageOps.exif_transpose(img).convert("RGB")
-            img = img.resize(model.input_size, Image.Resampling.LANCZOS)
+            img = _letterbox(img, model.input_size)
             arr = np.asarray(img, dtype=np.float32) / 255.0
             if model.channels_first:
                 arr = np.transpose(arr, (2, 0, 1))
@@ -342,7 +356,13 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
     cx, cy, w, h = boxes_xywh[:, 0], boxes_xywh[:, 1], boxes_xywh[:, 2], boxes_xywh[:, 3]
     boxes_xyxy = np.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], axis=1)
 
-    keep = _nms(boxes_xyxy, scores, YOLO_IOU_THRESHOLD)
+    # Class-aware NMS: kotak dari kelas berbeda (mis. lauk di atas nasi) tidak saling menghapus.
+    keep: list[int] = []
+    for cid in np.unique(class_ids):
+        cls_idx = np.where(class_ids == cid)[0]
+        kept_local = _nms(boxes_xyxy[cls_idx], scores[cls_idx], YOLO_IOU_THRESHOLD)
+        keep.extend(int(cls_idx[k]) for k in kept_local)
+
     found_scores: dict[str, float] = {}
     for idx in keep:
         cid = int(class_ids[idx])
