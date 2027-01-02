@@ -548,13 +548,11 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
     nutrisi = None
     komponen: list[str] = []
     if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
-        # Jalankan deteksi isi piring (YOLO) hanya saat klasifikasi menu utama belum yakin (< 70%).
-        if not yakin:
-            try:
-                komponen = detect_lauk(raw_bytes)
-            except Exception:
-                logger.exception("Gagal menjalankan detect_lauk YOLO")
-                komponen = []
+        try:
+            komponen = detect_lauk(raw_bytes)
+        except Exception:
+            logger.exception("Gagal menjalankan detect_lauk YOLO")
+            komponen = []
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
         except Exception:
