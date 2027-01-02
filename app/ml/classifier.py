@@ -209,17 +209,40 @@ def lookup_nutrition(label: str) -> dict | None:
 
 
 def preprocess_image(raw_bytes: bytes) -> np.ndarray:
-    """Perbaiki orientasi EXIF, konversi RGB, resize 224x224 tanpa crop, float32 0-255 tanpa normalisasi."""
+    """Perbaiki orientasi EXIF, konversi RGB, resize 224x224 (LANCZOS), float32 0-255 tanpa normalisasi."""
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
-            img = ImageOps.exif_transpose(img)
-            img = img.convert("RGB")
-            img = img.resize(INPUT_SIZE)
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            img = img.resize(INPUT_SIZE, Image.Resampling.LANCZOS)
             arr = np.asarray(img, dtype=np.float32)
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
 
     return np.expand_dims(arr, axis=0)
+
+
+def preprocess_tta_images(raw_bytes: bytes) -> list[np.ndarray]:
+    """Bangun 3 variasi gambar untuk TTA: full, flip horizontal, dan center crop 85%."""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            full = img.resize(INPUT_SIZE, Image.Resampling.LANCZOS)
+            flipped = ImageOps.mirror(full)
+
+            width, height = img.size
+            side = max(1, int(min(width, height) * 0.85))
+            left = (width - side) // 2
+            top = (height - side) // 2
+            center = img.crop((left, top, left + side, top + side)).resize(
+                INPUT_SIZE, Image.Resampling.LANCZOS
+            )
+
+            return [
+                np.expand_dims(np.asarray(view, dtype=np.float32), axis=0)
+                for view in (full, flipped, center)
+            ]
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
 
 
 def estimate_calories(raw_bytes: bytes, tensor: np.ndarray | None = None) -> dict:
@@ -265,30 +288,72 @@ def build_message(jenis: str, label: str, yakin: bool, nutrisi: dict | None = No
     return f"Terdeteksi kemungkinan {label}. {catatan}"
 
 
-def _run_classifier(jenis: str, tensor: np.ndarray) -> tuple[str, float]:
-    """Jalankan satu model klasifikasi dan kembalikan (label_terbaik, keyakinan_persen)."""
+def _run_classifier_probs(jenis: str, tensors: list[np.ndarray]) -> tuple[list[str], np.ndarray]:
+    """Jalankan satu model pada beberapa tensor TTA dan kembalikan (labels, rata_rata_probabilitas)."""
     model = get_model(jenis)
+    runs: list[np.ndarray] = []
     with model.lock:
-        model.interpreter.set_tensor(model.input_index, tensor)
-        model.interpreter.invoke()
-        output = model.interpreter.get_tensor(model.output_index)
+        for tensor in tensors:
+            model.interpreter.set_tensor(model.input_index, tensor)
+            model.interpreter.invoke()
+            output = model.interpreter.get_tensor(model.output_index)
+            probs = np.asarray(output, dtype=np.float64).reshape(-1)
+            if probs.size != len(model.labels):
+                raise RuntimeError("Ukuran output model tidak cocok dengan daftar label")
+            runs.append(probs)
+    return model.labels, np.mean(runs, axis=0)
 
-    probs = np.asarray(output, dtype=np.float64).reshape(-1)
-    if probs.size != len(model.labels):
-        raise RuntimeError("Ukuran output model tidak cocok dengan daftar label")
 
-    best_idx = int(np.argmax(probs))
-    label = model.labels[best_idx]
-    score = float(probs[best_idx])
-    keyakinan = round(max(0.0, min(100.0, score * 100.0)), 1)
-    return label, keyakinan
+def _merge_ensemble(
+    primary_labels: list[str],
+    primary_probs: np.ndarray,
+    secondary_labels: list[str],
+    secondary_probs: np.ndarray,
+    primary_weight: float = 0.6,
+) -> tuple[str, float]:
+    """Soft-voting dua model berdasarkan label ternormalisasi.
+
+    Label yang ada di kedua model memakai rata-rata berbobot; label yang hanya
+    ada di satu model tetap mempertahankan skor aslinya agar tidak terpotong.
+    """
+    secondary_weight = 1.0 - primary_weight
+    primary_map: dict[str, tuple[str, float]] = {}
+    for label, prob in zip(primary_labels, primary_probs):
+        key = _normalize_key(label)
+        if key and (key not in primary_map or float(prob) > primary_map[key][1]):
+            primary_map[key] = (label, float(prob))
+
+    secondary_map: dict[str, tuple[str, float]] = {}
+    for label, prob in zip(secondary_labels, secondary_probs):
+        key = _normalize_key(label)
+        if key and (key not in secondary_map or float(prob) > secondary_map[key][1]):
+            secondary_map[key] = (label, float(prob))
+
+    best_label = primary_labels[int(np.argmax(primary_probs))]
+    best_score = -1.0
+    for key in set(primary_map) | set(secondary_map):
+        if key in primary_map and key in secondary_map:
+            score = primary_weight * primary_map[key][1] + secondary_weight * secondary_map[key][1]
+            display = primary_map[key][0]
+        elif key in primary_map:
+            score = primary_map[key][1]
+            display = primary_map[key][0]
+        else:
+            score = secondary_map[key][1]
+            display = secondary_map[key][0]
+
+        if score > best_score:
+            best_score = score
+            best_label = display
+
+    keyakinan = round(max(0.0, min(100.0, best_score * 100.0)), 1)
+    return best_label, keyakinan
 
 
 def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
-    """Jalankan inferensi foto secara thread-safe untuk buah, makanan, makanan_indo, atau kalori."""
-    tensor = preprocess_image(raw_bytes)
-
+    """Jalankan inferensi foto thread-safe dengan LANCZOS + TTA + soft-voting ensemble."""
     if jenis == "kalori":
+        tensor = preprocess_image(raw_bytes)
         nutrisi = estimate_calories(raw_bytes, tensor=tensor)
         return {
             "jenis": "kalori",
@@ -299,24 +364,28 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
             "nutrisi": nutrisi,
         }
 
-    label, keyakinan = _run_classifier(jenis, tensor)
+    tta_tensors = preprocess_tta_images(raw_bytes)
+    labels, probs = _run_classifier_probs(jenis, tta_tensors)
 
-    # Untuk mode 'makanan', bandingkan model utama makanan_habisin (692 menu) dengan
-    # makanan_indo (109 menu) lalu pilih prediksi dengan keyakinan tertinggi.
     if jenis == "makanan":
         try:
-            indo_label, indo_keyakinan = _run_classifier("makanan_indo", tensor)
-            if indo_keyakinan > keyakinan:
-                label, keyakinan = indo_label, indo_keyakinan
+            indo_labels, indo_probs = _run_classifier_probs("makanan_indo", tta_tensors)
+            label, keyakinan = _merge_ensemble(labels, probs, indo_labels, indo_probs)
         except Exception:
-            pass
+            best_idx = int(np.argmax(probs))
+            label = labels[best_idx]
+            keyakinan = round(max(0.0, min(100.0, float(probs[best_idx]) * 100.0)), 1)
+    else:
+        best_idx = int(np.argmax(probs))
+        label = labels[best_idx]
+        keyakinan = round(max(0.0, min(100.0, float(probs[best_idx]) * 100.0)), 1)
 
     yakin = keyakinan >= CONFIDENCE_THRESHOLD
 
     nutrisi = None
     if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
         try:
-            nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tensor)
+            nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
         except Exception:
             nutrisi = None
 
