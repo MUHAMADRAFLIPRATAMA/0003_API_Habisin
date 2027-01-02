@@ -32,7 +32,7 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.35
+YOLO_CONF_THRESHOLD = 0.25
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_MAX_ITEMS = 4
 
@@ -343,6 +343,10 @@ def detect_lauk_with_scores(raw_bytes: bytes) -> list[tuple[str, float]]:
     max_scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
 
     valid_boxes = (boxes_xywh[:, 2] > 0.0) & (boxes_xywh[:, 3] > 0.0)
+    per_class_max = np.max(class_scores, axis=0)
+    top_ids = np.argsort(per_class_max)[::-1][:5]
+    top_preview = [(model.labels[int(i)], round(float(per_class_max[int(i)]), 3)) for i in top_ids]
+    logger.info("YOLO top5 scores: %s (threshold=%.2f)", top_preview, YOLO_CONF_THRESHOLD)
     mask = valid_boxes & (max_scores >= YOLO_CONF_THRESHOLD)
     if not np.any(mask):
         return []
