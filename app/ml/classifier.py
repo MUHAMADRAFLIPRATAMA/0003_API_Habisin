@@ -261,8 +261,16 @@ def get_yolo_model() -> _LoadedYoloModel:
         return _YOLO_MODEL
 
 
+def _display_label(label: str) -> str:
+    """Sederhanakan nama varian tertentu untuk tampilan (mis. semua varian martabak -> Martabak)."""
+    text = str(label or "").strip()
+    if "martabak" in text.lower():
+        return "Martabak"
+    return text
+
+
 def _format_lauk_name(raw: str) -> str:
-    return raw.replace("_", " ").strip().title()
+    return _display_label(raw.replace("_", " ").strip().title())
 
 
 def _nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
@@ -594,12 +602,14 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
         except Exception:
             nutrisi = None
 
+    display_label = _display_label(label)
+
     return {
         "jenis": jenis,
-        "label": label,
+        "label": display_label,
         "keyakinan": keyakinan,
         "yakin": yakin,
-        "pesan": build_message(jenis, label, yakin, nutrisi, komponen),
+        "pesan": build_message(jenis, display_label, yakin, nutrisi, komponen),
         "nutrisi": nutrisi,
         "komponen": komponen,
     }
