@@ -70,6 +70,21 @@ def safe_question(text: str) -> str:
     return text.strip()
 
 
+def clean_plain_text(text: str) -> str:
+    """Bersihkan simbol Markdown (**, *, #, backtick) agar jawaban AI rapi sebagai teks biasa."""
+    cleaned = str(text or "")
+    cleaned = re.sub(r"```[a-zA-Z0-9_-]*\n?", "", cleaned)
+    cleaned = cleaned.replace("`", "")
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
+    cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
+    cleaned = re.sub(r"(?m)^\s*#{1,6}\s+", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s*\*\s+", "- ", cleaned)
+    cleaned = re.sub(r"\*(?!\s)", "", cleaned)
+    cleaned = re.sub(r"(?m)[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
 # Daftar model Gemini yang dicoba berurutan sampai satu berhasil.
 def _gemini_models() -> list[str]:
     configured = os.getenv("GEMINI_MODEL", "").strip()
@@ -176,20 +191,20 @@ async def chat(data: ChatRequest, db: Session = Depends(get_db)):
     matched_products = [p for p in products if selected_name.lower() == p.nama.lower()] if selected_name else [p for p in products if search_terms.intersection({word.lower() for word in re.findall(r"[a-zA-ZÀ-ÿ0-9]+", f"{p.nama} {p.deskripsi or ''} {p.jenis_makanan or ''}")})]
     product_data = [{"id": p.id, "nama": p.nama, "deskripsi": p.deskripsi, "harga_diskon": p.harga_diskon, "stok": p.stok, "jenis_makanan": p.jenis_makanan} for p in matched_products]
     matched_catalog = "\\n".join(f"- {p.nama}: {p.deskripsi} (jenis: {p.jenis_makanan}, stok: {p.stok})" for p in matched_products)
-    prompt = f"Kamu adalah Habisin AI. Jawab pertanyaan pengguna secara langsung, natural, dan spesifik—bukan dengan template. Produk aktif yang sedang dibahas: {selected_name or '(tidak ada produk aktif)'}. Pertanyaan pengguna: {actual_question}. Gunakan data produk aktif di bawah sebagai konteks utama. Kamu boleh memakai pengetahuan umum yang relevan untuk menjawab pertanyaan, tetapi jangan menampilkan atau membahas produk katalog lain yang tidak ditanyakan. Jangan mengulang deskripsi produk jika tidak diminta. Hanya katakan informasi belum tersedia jika pengguna meminta fakta khusus produk yang memang tidak ada pada data. Jangan mengarang bahan, kandungan, tanggal, harga, stok, atau kondisi produk. Untuk keamanan makanan, jangan menjamin aman/basi dan jangan mendiagnosis. Jawab bahasa Indonesia. Data produk aktif:\\n{matched_catalog or '(data produk aktif tidak tersedia)'}"
+    prompt = f"Kamu adalah Habisin AI. Jawab pertanyaan pengguna secara langsung, natural, dan spesifik—bukan dengan template. Produk aktif yang sedang dibahas: {selected_name or '(tidak ada produk aktif)'}. Pertanyaan pengguna: {actual_question}. Gunakan data produk aktif di bawah sebagai konteks utama. Kamu boleh memakai pengetahuan umum yang relevan untuk menjawab pertanyaan, tetapi jangan menampilkan atau membahas produk katalog lain yang tidak ditanyakan. Jangan mengulang deskripsi produk jika tidak diminta. Hanya katakan informasi belum tersedia jika pengguna meminta fakta khusus produk yang memang tidak ada pada data. Jangan mengarang bahan, kandungan, tanggal, harga, stok, atau kondisi produk. Untuk keamanan makanan, jangan menjamin aman/basi dan jangan mendiagnosis. Jawab bahasa Indonesia sebagai teks biasa tanpa format Markdown, tanpa tanda **, *, #, atau backtick. Data produk aktif:\\n{matched_catalog or '(data produk aktif tidak tersedia)'}"
     fallback = "Habisin AI belum tersambung. Coba lagi nanti."
     started = asyncio.get_running_loop().time()
     try:
-        answer = await asyncio.wait_for(asyncio.to_thread(gemini_prompt, prompt), timeout=15)
+        answer = clean_plain_text(await asyncio.wait_for(asyncio.to_thread(gemini_prompt, prompt), timeout=15))
         elapsed = asyncio.get_running_loop().time() - started
         await asyncio.sleep(max(0.0, 3.0 - elapsed))
         return {"jawaban": answer, "dari_gemini": True, "produk": product_data}
     except Exception:
         try:
-            answer = await asyncio.wait_for(
+            answer = clean_plain_text(await asyncio.wait_for(
                 asyncio.to_thread(n8n_prompt, actual_question, product_data),
                 timeout=N8N_RAG_TIMEOUT_SECONDS,
-            )
+            ))
             elapsed = asyncio.get_running_loop().time() - started
             await asyncio.sleep(max(0.0, 3.0 - elapsed))
             return {"jawaban": answer, "dari_gemini": False, "dari_n8n": True, "produk": product_data}

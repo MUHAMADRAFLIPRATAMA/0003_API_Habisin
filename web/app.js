@@ -49,6 +49,18 @@ const esc = (teks) => String(teks ?? '').replace(/[&<>"']/g, (huruf) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[huruf]));
 
+const bersihkanTeksAi = (teks) => String(teks ?? '')
+  .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+  .replace(/`/g, '')
+  .replace(/\*\*(.+?)\*\*/g, '$1')
+  .replace(/__(.+?)__/g, '$1')
+  .replace(/^\s*#{1,6}\s+/gm, '')
+  .replace(/^\s*\*\s+/gm, '- ')
+  .replace(/\*(?!\s)/g, '')
+  .replace(/[ \t]{2,}/g, ' ')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+
 const diskonPersen = (normal, diskon) => {
   const asli = Number(normal) || 0;
   const akhir = Number(diskon) || 0;
@@ -311,7 +323,7 @@ async function tanyaAiRingkas() {
   kotak.textContent = 'Habisin AI sedang menyusun jawaban...';
   try {
     const data = await api('/ai/chat', { method: 'POST', body: JSON.stringify({ pesan: pertanyaan }) });
-    state.aiAnswer = data.jawaban || 'Belum ada jawaban.';
+    state.aiAnswer = bersihkanTeksAi(data.jawaban || 'Belum ada jawaban.');
   } catch (galat) {
     state.aiAnswer = 'Habisin AI belum bisa dihubungi: ' + galat.message;
   }
@@ -914,7 +926,7 @@ async function halamanAi() {
 
     try {
       const data = await api('/ai/chat', { method: 'POST', body: JSON.stringify({ pesan: pertanyaan }) });
-      tunggu.textContent = data.jawaban || 'Belum ada jawaban.';
+      tunggu.textContent = bersihkanTeksAi(data.jawaban || 'Belum ada jawaban.');
       state.aiChat.push({ peran: 'saya', teks: pertanyaan }, { peran: 'ai', teks: tunggu.textContent });
     } catch (galat) {
       tunggu.textContent = 'Gagal menghubungi AI: ' + galat.message;
