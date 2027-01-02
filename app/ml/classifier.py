@@ -32,7 +32,8 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.35
+YOLO_CONF_THRESHOLD = 0.55
+YOLO_SINGLE_ITEM_THRESHOLD = 0.75
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_MAX_ITEMS = 4
 
@@ -347,8 +348,11 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
             if name not in found_scores or score > found_scores[name]:
                 found_scores[name] = score
 
-    ranked = sorted(found_scores.items(), key=lambda item: item[1], reverse=True)
-    return [name for name, _ in ranked[:YOLO_MAX_ITEMS]]
+    ranked = sorted(found_scores.items(), key=lambda item: item[1], reverse=True)[:YOLO_MAX_ITEMS]
+    # Tampilkan komponen bila terdeteksi >= 2 item (piring campur) atau 1 item dengan keyakinan sangat tinggi.
+    if len(ranked) == 1 and ranked[0][1] < YOLO_SINGLE_ITEM_THRESHOLD:
+        return []
+    return [name for name, _ in ranked]
 
 
 def lookup_nutrition(label: str) -> dict | None:
