@@ -68,6 +68,7 @@ class _LoadedYoloModel:
     input_index: int
     output_index: int
     input_size: tuple[int, int]
+    channels_first: bool
     lock: threading.Lock
 
 
@@ -239,8 +240,13 @@ def get_yolo_model() -> _LoadedYoloModel:
         input_details = interpreter.get_input_details()
         output_details = interpreter.get_output_details()
         in_shape = input_details[0]["shape"]
-        height = int(in_shape[1]) if len(in_shape) >= 3 else YOLO_INPUT_SIZE[1]
-        width = int(in_shape[2]) if len(in_shape) >= 3 else YOLO_INPUT_SIZE[0]
+        channels_first = len(in_shape) == 4 and int(in_shape[1]) == 3 and int(in_shape[3]) != 3
+        if channels_first:
+            height, width = int(in_shape[2]), int(in_shape[3])
+        elif len(in_shape) >= 3:
+            height, width = int(in_shape[1]), int(in_shape[2])
+        else:
+            width, height = YOLO_INPUT_SIZE
 
         _YOLO_MODEL = _LoadedYoloModel(
             interpreter=interpreter,
@@ -248,6 +254,7 @@ def get_yolo_model() -> _LoadedYoloModel:
             input_index=int(input_details[0]["index"]),
             output_index=int(output_details[0]["index"]),
             input_size=(width, height),
+            channels_first=channels_first,
             lock=threading.Lock(),
         )
         return _YOLO_MODEL
@@ -289,6 +296,8 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
             img = ImageOps.exif_transpose(img).convert("RGB")
             img = img.resize(model.input_size, Image.Resampling.LANCZOS)
             arr = np.asarray(img, dtype=np.float32) / 255.0
+            if model.channels_first:
+                arr = np.transpose(arr, (2, 0, 1))
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
 
