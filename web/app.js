@@ -990,11 +990,7 @@ function renderCekFotoPanel(mode = null) {
       <div class="cek-foto-result ${kelas}">
         <div class="cek-foto-result-head">
           <strong>${esc(judul)}</strong>
-          ${isKalori ? '' : `<span class="cek-foto-pct">${pct.toLocaleString('id-ID')}%</span>`}
         </div>
-        ${isKalori ? '' : `<div class="cek-foto-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-          <span style="width:${pct}%"></span>
-        </div>`}
         ${nutrisiHtml}
         <p>${esc(h.pesan || '')}</p>
         <div class="cek-foto-actions">

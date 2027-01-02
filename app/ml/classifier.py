@@ -277,7 +277,7 @@ def build_message(jenis: str, label: str, yakin: bool, nutrisi: dict | None = No
             "Hasil hanya perkiraan visual, bukan pengganti label gizi."
         )
 
-    catatan = "Hasil ini hanya saran; penjual tetap dapat mengubah kategori."
+    catatan = "Hasil ini hanya perkiraan visual; silakan periksa kondisi makanan secara langsung."
     if not yakin:
         return f"Keyakinan rendah. Silakan foto ulang atau isi manual. {catatan}"
 
