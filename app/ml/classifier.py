@@ -19,7 +19,8 @@ CONFIDENCE_THRESHOLD = 70.0
 
 MODEL_FILES: dict[str, tuple[str, str]] = {
     "buah": ("segar.tflite", "label_segar.txt"),
-    "makanan": ("makanan_indo.tflite", "label_makanan_indo.txt"),
+    "makanan": ("makanan_habisin.tflite", "label_makanan_habisin.txt"),
+    "makanan_habisin": ("makanan_habisin.tflite", "label_makanan_habisin.txt"),
     "makanan_indo": ("makanan_indo.tflite", "label_makanan_indo.txt"),
 }
 KALORI_MODEL_FILE = "kalori.tflite"
@@ -299,10 +300,21 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
         }
 
     label, keyakinan = _run_classifier(jenis, tensor)
+
+    # Untuk mode 'makanan', bandingkan model utama makanan_habisin (692 menu) dengan
+    # makanan_indo (109 menu) lalu pilih prediksi dengan keyakinan tertinggi.
+    if jenis == "makanan":
+        try:
+            indo_label, indo_keyakinan = _run_classifier("makanan_indo", tensor)
+            if indo_keyakinan > keyakinan:
+                label, keyakinan = indo_label, indo_keyakinan
+        except Exception:
+            pass
+
     yakin = keyakinan >= CONFIDENCE_THRESHOLD
 
     nutrisi = None
-    if jenis in {"makanan", "makanan_indo"}:
+    if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tensor)
         except Exception:
