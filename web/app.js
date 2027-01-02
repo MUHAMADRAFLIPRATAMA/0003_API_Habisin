@@ -981,11 +981,14 @@ function renderCekFotoPanel(mode = null) {
     const pct = Math.max(0, Math.min(100, Number(h.keyakinan) || 0));
     const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
     const kelas = isKalori ? 'ok' : (!h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok'));
+    const komponen = Array.isArray(h.komponen) ? h.komponen : [];
+    const labelTampil = komponen.length ? komponen.join(', ') : h.label;
+    const kataCari = komponen.length ? komponen[0] : h.label;
     const judul = isKalori
       ? 'Perkiraan nutrisi (per 100g)'
       : (h.jenis === 'buah'
         ? (isBusuk ? 'Tampilan: kurang segar' : 'Tampilan: segar')
-        : `Terdeteksi: ${h.label}`);
+        : `Terdeteksi: ${labelTampil}`);
     const n = h.nutrisi;
     const nutrisiHtml = n ? `
       <div class="cek-foto-nutrisi">
@@ -994,7 +997,6 @@ function renderCekFotoPanel(mode = null) {
         <div class="cek-foto-nutrisi-item"><strong>${Number(n.fat || 0).toLocaleString('id-ID')} g</strong><small>Lemak</small></div>
         <div class="cek-foto-nutrisi-item"><strong>${Number(n.carbs || 0).toLocaleString('id-ID')} g</strong><small>Karbo</small></div>
       </div>` : '';
-    const komponen = Array.isArray(h.komponen) ? h.komponen : [];
     const komponenHtml = komponen.length ? `
       <div class="cek-foto-komponen">
         <small>Isi piring terdeteksi</small>
@@ -1004,7 +1006,7 @@ function renderCekFotoPanel(mode = null) {
       </div>` : '';
     const aksiUtama = isPenjualMode
       ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>`
-      : `${isMakanan ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
+      : `${isMakanan ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(kataCari)}"</button>` : ''}
          <button class="btn btn-soft btn-sm" type="button" data-action="cekFotoTanya">Tanya tips AI</button>`;
     hasilHtml = `
       <div class="cek-foto-result ${kelas}">
@@ -1784,8 +1786,9 @@ document.addEventListener('click', (e) => {
 
   if (action === 'cekFotoCari') {
     const h = state.cekFoto.hasil;
-    if (h && h.label) {
-      state.q = h.label;
+    const kata = (h && Array.isArray(h.komponen) && h.komponen.length) ? h.komponen[0] : (h && h.label);
+    if (kata) {
+      state.q = kata;
       state.jenis = 'semua';
       location.hash = '#/beranda';
     }
