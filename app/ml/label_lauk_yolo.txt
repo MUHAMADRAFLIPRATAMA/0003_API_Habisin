@@ -1,20 +1,43 @@
-nasi_putih
-nasi_goreng
-ayam_goreng
-ayam_bakar
-rendang
-ikan_goreng
-telur_rebus
-telur_dadar
-tempe
-tahu
-sayur
-sambal
-kerupuk
-mie
-bakso
-sate
-soto
-pempek
-gudeg
-perkedel
+Ayam Bakar
+Ayam Goreng
+Bakso
+Bakwan
+Batagor
+Bihun
+Bubur Ayam
+Burger
+Cakwe
+Capcay
+Dadar Gulung
+Gado-Gado
+Ikan Goreng
+Kerupuk
+Klepon
+Lontong Sayur
+Martabak Manis
+Martabak Telur
+Mie Goreng
+Nasi Goreng
+Nasi Padang
+Nasi Putih
+Nugget
+Opor Ayam
+Pecel Lele
+Pempek
+Rawon
+Rendang
+Risol
+Roti
+Rujak Buah
+Sate Ayam
+Sayur Asam
+Sosis
+Soto Ayam
+Steak
+Tahu Goreng
+Telur Goreng
+Telur Rebus
+Tempe Goreng
+Terong Balado
+Tumis Kangkung
+Udang
