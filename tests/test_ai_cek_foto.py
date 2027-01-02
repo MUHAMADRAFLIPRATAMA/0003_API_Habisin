@@ -287,7 +287,7 @@ class RealModelTests(unittest.TestCase):
     def test_model_asli_output_cocok_dengan_label_dan_inferensi(self):
         png_bytes = _make_png_bytes(64, 64)
 
-        for jenis, expected_count in (("buah", 2), ("makanan", 222), ("makanan_indo", 109)):
+        for jenis, expected_count in (("buah", 2), ("makanan", 109), ("makanan_indo", 109)):
             model = classifier.get_model(jenis)
             self.assertEqual(model.output_size, len(model.labels))
             self.assertEqual(len(model.labels), expected_count)
