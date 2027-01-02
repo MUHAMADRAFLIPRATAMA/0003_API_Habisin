@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 ML_DIR = Path(__file__).resolve().parent
 INPUT_SIZE = (224, 224)
-CONFIDENCE_THRESHOLD = 60.0
+CONFIDENCE_THRESHOLD = 65.0
 
 MODEL_FILES: dict[str, tuple[str, str]] = {
     "buah": ("segar.tflite", "label_segar.txt"),
@@ -32,9 +32,9 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.30
+YOLO_CONF_THRESHOLD = 0.38
 YOLO_IOU_THRESHOLD = 0.45
-YOLO_MAX_ITEMS = 5
+YOLO_MAX_ITEMS = 4
 
 
 class InvalidImageError(ValueError):
