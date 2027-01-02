@@ -32,7 +32,7 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.22
+YOLO_CONF_THRESHOLD = 0.35
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_MAX_ITEMS = 4
 
@@ -294,17 +294,17 @@ def _letterbox(img: Image.Image, target_size: tuple[int, int]) -> Image.Image:
     tw, th = target_size
     iw, ih = img.size
     if iw == 0 or ih == 0:
-        return img.resize((tw, th), Image.Resampling.LANCZOS)
+        return img.resize((tw, th), Image.Resampling.BILINEAR)
     scale = min(tw / iw, th / ih)
     nw, nh = max(1, round(iw * scale)), max(1, round(ih * scale))
-    resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
+    resized = img.resize((nw, nh), Image.Resampling.BILINEAR)
     canvas = Image.new("RGB", (tw, th), (114, 114, 114))
     canvas.paste(resized, ((tw - nw) // 2, (th - nh) // 2))
     return canvas
 
 
-def detect_lauk(raw_bytes: bytes) -> list[str]:
-    """Deteksi komponen lauk/isi di dalam satu piring memakai YOLO11s TFLite."""
+def detect_lauk_with_scores(raw_bytes: bytes) -> list[tuple[str, float]]:
+    """Deteksi komponen lauk/isi di dalam satu piring memakai YOLO11s TFLite (beserta skor)."""
     model = get_yolo_model()
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
@@ -335,18 +335,16 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
 
     boxes_xywh = preds[:, :4]
     class_scores = preds[:, 4:]
-    if class_scores.size and float(np.max(class_scores)) > 1.0:
+    # Hanya terapkan sigmoid bila output benar-benar logit mentah (negatif atau > 1.05),
+    # bukan probabilitas float32 yang sedikit lewat 1.0 akibat pembulatan XNNPACK.
+    if class_scores.size and (float(np.min(class_scores)) < -0.01 or float(np.max(class_scores)) > 1.05):
         class_scores = 1.0 / (1.0 + np.exp(-np.clip(class_scores, -20.0, 20.0)))
     class_ids = np.argmax(class_scores, axis=1)
     max_scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
 
-    mask = max_scores >= YOLO_CONF_THRESHOLD
+    valid_boxes = (boxes_xywh[:, 2] > 0.0) & (boxes_xywh[:, 3] > 0.0)
+    mask = valid_boxes & (max_scores >= YOLO_CONF_THRESHOLD)
     if not np.any(mask):
-        best_pos = int(np.argmax(max_scores))
-        if float(max_scores[best_pos]) > 0.0:
-            cid = int(class_ids[best_pos])
-            if 0 <= cid < num_classes:
-                return [_format_lauk_name(model.labels[cid])]
         return []
 
     boxes_xywh = boxes_xywh[mask]
@@ -372,8 +370,12 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
             if name not in found_scores or score > found_scores[name]:
                 found_scores[name] = score
 
-    ranked = sorted(found_scores.items(), key=lambda item: item[1], reverse=True)[:YOLO_MAX_ITEMS]
-    return [name for name, _ in ranked]
+    return sorted(found_scores.items(), key=lambda item: item[1], reverse=True)[:YOLO_MAX_ITEMS]
+
+
+def detect_lauk(raw_bytes: bytes) -> list[str]:
+    """Deteksi daftar nama komponen lauk/isi piring."""
+    return [name for name, _ in detect_lauk_with_scores(raw_bytes)]
 
 
 def lookup_nutrition(label: str) -> dict | None:
@@ -388,11 +390,11 @@ def lookup_nutrition(label: str) -> dict | None:
 
 
 def preprocess_image(raw_bytes: bytes) -> np.ndarray:
-    """Perbaiki orientasi EXIF, konversi RGB, resize 224x224 (LANCZOS), float32 0-255 tanpa normalisasi."""
+    """Perbaiki orientasi EXIF, konversi RGB, resize 224x224 (BILINEAR, sesuai Keras), float32 0-255 tanpa normalisasi."""
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img = ImageOps.exif_transpose(img).convert("RGB")
-            img = img.resize(INPUT_SIZE, Image.Resampling.LANCZOS)
+            img = img.resize(INPUT_SIZE, Image.Resampling.BILINEAR)
             arr = np.asarray(img, dtype=np.float32)
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
@@ -401,24 +403,16 @@ def preprocess_image(raw_bytes: bytes) -> np.ndarray:
 
 
 def preprocess_tta_images(raw_bytes: bytes) -> list[np.ndarray]:
-    """Bangun 3 variasi gambar untuk TTA: full, flip horizontal, dan center crop 85%."""
+    """Bangun 2 variasi gambar tanpa crop (sesuai spesifikasi Keras): full dan flip horizontal."""
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img = ImageOps.exif_transpose(img).convert("RGB")
-            full = img.resize(INPUT_SIZE, Image.Resampling.LANCZOS)
+            full = img.resize(INPUT_SIZE, Image.Resampling.BILINEAR)
             flipped = ImageOps.mirror(full)
-
-            width, height = img.size
-            side = max(1, int(min(width, height) * 0.85))
-            left = (width - side) // 2
-            top = (height - side) // 2
-            center = img.crop((left, top, left + side, top + side)).resize(
-                INPUT_SIZE, Image.Resampling.LANCZOS
-            )
 
             return [
                 np.expand_dims(np.asarray(view, dtype=np.float32), axis=0)
-                for view in (full, flipped, center)
+                for view in (full, flipped)
             ]
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
@@ -488,6 +482,10 @@ def _run_classifier_probs(jenis: str, tensors: list[np.ndarray]) -> tuple[list[s
             probs = np.asarray(output, dtype=np.float64).reshape(-1)
             if probs.size != len(model.labels):
                 raise RuntimeError("Ukuran output model tidak cocok dengan daftar label")
+            if probs.size and (float(np.min(probs)) < -0.01 or float(np.max(probs)) > 1.05):
+                shifted = probs - np.max(probs)
+                exp_vals = np.exp(shifted)
+                probs = exp_vals / np.sum(exp_vals)
             runs.append(probs)
     return model.labels, np.mean(runs, axis=0)
 
@@ -497,14 +495,12 @@ def _merge_ensemble(
     primary_probs: np.ndarray,
     secondary_labels: list[str],
     secondary_probs: np.ndarray,
-    primary_weight: float = 0.6,
 ) -> tuple[str, float]:
-    """Soft-voting dua model berdasarkan label ternormalisasi.
+    """Gabungkan dua model berdasarkan label ternormalisasi tanpa menurunkan skor model yang yakin.
 
-    Label yang ada di kedua model memakai rata-rata berbobot; label yang hanya
-    ada di satu model tetap mempertahankan skor aslinya agar tidak terpotong.
+    Jika label ada di kedua model, ambil skor tertinggi lalu tambah bonus konsensus kecil
+    (15% dari skor yang lebih rendah, dibatasi maks. 1.0).
     """
-    secondary_weight = 1.0 - primary_weight
     primary_map: dict[str, tuple[str, float]] = {}
     for label, prob in zip(primary_labels, primary_probs):
         key = _normalize_key(label)
@@ -521,7 +517,8 @@ def _merge_ensemble(
     best_score = -1.0
     for key in set(primary_map) | set(secondary_map):
         if key in primary_map and key in secondary_map:
-            score = primary_weight * primary_map[key][1] + secondary_weight * secondary_map[key][1]
+            p1, p2 = primary_map[key][1], secondary_map[key][1]
+            score = min(1.0, max(p1, p2) + 0.15 * min(p1, p2))
             display = primary_map[key][0]
         elif key in primary_map:
             score = primary_map[key][1]
@@ -573,11 +570,21 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
     nutrisi = None
     komponen: list[str] = []
     if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
+        yolo_hits: list[tuple[str, float]] = []
         try:
-            komponen = detect_lauk(raw_bytes)
+            yolo_hits = detect_lauk_with_scores(raw_bytes)
+            komponen = [name for name, _ in yolo_hits]
         except Exception:
             logger.exception("Gagal menjalankan detect_lauk YOLO")
             komponen = []
+
+        # Jika klasifikasi utama belum yakin (< 65%) tetapi YOLO sangat yakin (>= 55%),
+        # pakai hasil YOLO sebagai label utama agar label, nutrisi, dan pencarian konsisten.
+        if not yakin and yolo_hits and yolo_hits[0][1] >= 0.55:
+            label = yolo_hits[0][0]
+            keyakinan = round(yolo_hits[0][1] * 100.0, 1)
+            yakin = keyakinan >= CONFIDENCE_THRESHOLD
+
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
         except Exception:

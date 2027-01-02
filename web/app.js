@@ -982,8 +982,9 @@ function renderCekFotoPanel(mode = null) {
     const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
     const kelas = isKalori ? 'ok' : (!h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok'));
     const komponen = Array.isArray(h.komponen) ? h.komponen : [];
-    const labelTampil = komponen.length ? komponen.join(', ') : h.label;
-    const kataCari = komponen.length ? komponen[0] : h.label;
+    const pakaiKomponen = komponen.length && (!h.yakin || komponen.length >= 2);
+    const labelTampil = pakaiKomponen ? komponen.join(', ') : h.label;
+    const kataCari = pakaiKomponen ? komponen[0] : h.label;
     const judul = isKalori
       ? 'Perkiraan nutrisi (per 100g)'
       : (h.jenis === 'buah'
@@ -1786,7 +1787,9 @@ document.addEventListener('click', (e) => {
 
   if (action === 'cekFotoCari') {
     const h = state.cekFoto.hasil;
-    const kata = (h && Array.isArray(h.komponen) && h.komponen.length) ? h.komponen[0] : (h && h.label);
+    const komponen = (h && Array.isArray(h.komponen)) ? h.komponen : [];
+    const pakaiKomponen = komponen.length && (!h.yakin || komponen.length >= 2);
+    const kata = pakaiKomponen ? komponen[0] : (h && h.label);
     if (kata) {
       state.q = kata;
       state.jenis = 'semua';
