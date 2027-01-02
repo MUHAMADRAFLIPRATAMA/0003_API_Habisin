@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import re
 import threading
 from dataclasses import dataclass
@@ -12,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+logger = logging.getLogger(__name__)
 
 ML_DIR = Path(__file__).resolve().parent
 INPUT_SIZE = (224, 224)
@@ -29,7 +32,7 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.25
+YOLO_CONF_THRESHOLD = 0.15
 YOLO_IOU_THRESHOLD = 0.45
 
 
@@ -308,6 +311,8 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
 
     boxes_xywh = preds[:, :4]
     class_scores = preds[:, 4:]
+    if class_scores.size and float(np.max(class_scores)) > 1.0:
+        class_scores = 1.0 / (1.0 + np.exp(-np.clip(class_scores, -20.0, 20.0)))
     class_ids = np.argmax(class_scores, axis=1)
     max_scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
 
@@ -535,6 +540,7 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
         try:
             komponen = detect_lauk(raw_bytes)
         except Exception:
+            logger.exception("Gagal menjalankan detect_lauk YOLO")
             komponen = []
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
