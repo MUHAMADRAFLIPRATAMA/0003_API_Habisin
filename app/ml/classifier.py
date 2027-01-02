@@ -32,7 +32,7 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.38
+YOLO_CONF_THRESHOLD = 0.22
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_MAX_ITEMS = 4
 
