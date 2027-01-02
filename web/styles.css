@@ -1142,3 +1142,14 @@ button { font-family: inherit; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.cek-foto-disclaimer {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--amber-ink);
+  background: var(--amber-soft);
+  border: var(--stroke-1) solid var(--amber);
+  border-radius: var(--radius-12);
+  padding: var(--space-8) var(--space-10);
+  margin: 0;
+}

@@ -1034,6 +1034,9 @@ function renderCekFotoPanel(mode = null) {
         </button>
       </div>
       ${hasilHtml}
+      <p class="cek-foto-disclaimer" role="note">
+        <strong>Disclaimer:</strong> Hasil deteksi makanan, tampilan kesegaran buah/sayur, serta estimasi kalori &amp; nutrisi hanya perkiraan visual berbasis AI dan bisa keliru. Hasil ini bukan jaminan keamanan konsumsi maupun pengganti pemeriksaan fisik (bau, tekstur, rasa, batas konsumsi) atau saran ahli gizi/kesehatan.
+      </p>
     </section>`;
 }
 
