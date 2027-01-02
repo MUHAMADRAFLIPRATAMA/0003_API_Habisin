@@ -32,8 +32,7 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.55
-YOLO_SINGLE_ITEM_THRESHOLD = 0.75
+YOLO_CONF_THRESHOLD = 0.45
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_MAX_ITEMS = 4
 
@@ -349,9 +348,6 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
                 found_scores[name] = score
 
     ranked = sorted(found_scores.items(), key=lambda item: item[1], reverse=True)[:YOLO_MAX_ITEMS]
-    # Tampilkan komponen bila terdeteksi >= 2 item (piring campur) atau 1 item dengan keyakinan sangat tinggi.
-    if len(ranked) == 1 and ranked[0][1] < YOLO_SINGLE_ITEM_THRESHOLD:
-        return []
     return [name for name, _ in ranked]
 
 
@@ -552,11 +548,13 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
     nutrisi = None
     komponen: list[str] = []
     if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
-        try:
-            komponen = detect_lauk(raw_bytes)
-        except Exception:
-            logger.exception("Gagal menjalankan detect_lauk YOLO")
-            komponen = []
+        # Jalankan deteksi isi piring (YOLO) hanya saat klasifikasi menu utama belum yakin (< 70%).
+        if not yakin:
+            try:
+                komponen = detect_lauk(raw_bytes)
+            except Exception:
+                logger.exception("Gagal menjalankan detect_lauk YOLO")
+                komponen = []
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
         except Exception:
