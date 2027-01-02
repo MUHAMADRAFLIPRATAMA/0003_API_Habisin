@@ -300,7 +300,7 @@ class RealModelTests(unittest.TestCase):
             self.assertIn(result["label"], model.labels)
             self.assertGreaterEqual(result["keyakinan"], 0.0)
             self.assertLessEqual(result["keyakinan"], 100.0)
-            self.assertEqual(result["yakin"], result["keyakinan"] >= 70.0)
+            self.assertEqual(result["yakin"], result["keyakinan"] >= classifier.CONFIDENCE_THRESHOLD)
             self.assertNotIn("aman dimakan", result["pesan"].lower())
 
         kalori_model = classifier.get_kalori_model()
