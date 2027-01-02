@@ -144,6 +144,32 @@ class AiCekFotoEndpointTests(unittest.TestCase):
         self.assertTrue(res.json()["yakin"])
         self.assertEqual(res.json()["nutrisi"]["calories"], 250.0)
 
+        # Makanan Indo + nutrisi
+        mock_indo = {
+            "jenis": "makanan_indo",
+            "label": "Gudeg",
+            "keyakinan": 91.2,
+            "yakin": True,
+            "pesan": classifier.build_message("makanan_indo", "Gudeg", True),
+            "nutrisi": {
+                "calories": 180.0,
+                "protein": 5.5,
+                "fat": 7.0,
+                "carbs": 24.0,
+                "satuan": "per 100g",
+                "sumber": "model_foto",
+            },
+        }
+        with patch("app.routers.ai.classify_photo", return_value=mock_indo):
+            res = self.client.post(
+                "/ai/cek-foto",
+                data={"jenis": "makanan_indo"},
+                files={"foto": ("gudeg.png", _minimal_png_bytes(), "image/png")},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["label"], "Gudeg")
+        self.assertEqual(res.json()["nutrisi"]["calories"], 180.0)
+
         # Kalori
         nutrisi_kalori = {
             "calories": 310.5,
@@ -261,7 +287,7 @@ class RealModelTests(unittest.TestCase):
     def test_model_asli_output_cocok_dengan_label_dan_inferensi(self):
         png_bytes = _make_png_bytes(64, 64)
 
-        for jenis, expected_count in (("buah", 2), ("makanan", 222)):
+        for jenis, expected_count in (("buah", 2), ("makanan", 222), ("makanan_indo", 109)):
             model = classifier.get_model(jenis)
             self.assertEqual(model.output_size, len(model.labels))
             self.assertEqual(len(model.labels), expected_count)

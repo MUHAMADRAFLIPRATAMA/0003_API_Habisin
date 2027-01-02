@@ -965,6 +965,7 @@ function renderCekFotoPanel(mode = null) {
   if (cf.hasil) {
     const h = cf.hasil;
     const isKalori = h.jenis === 'kalori';
+    const isMakanan = h.jenis === 'makanan' || h.jenis === 'makanan_indo';
     const pct = Math.max(0, Math.min(100, Number(h.keyakinan) || 0));
     const isBusuk = h.jenis === 'buah' && String(h.label || '').toLowerCase() === 'busuk';
     const kelas = isKalori ? 'ok' : (!h.yakin ? 'warn' : (isBusuk ? 'bad' : 'ok'));
@@ -983,7 +984,7 @@ function renderCekFotoPanel(mode = null) {
       </div>` : '';
     const aksiUtama = isPenjualMode
       ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>`
-      : `${h.jenis === 'makanan' ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
+      : `${isMakanan ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
          <button class="btn btn-soft btn-sm" type="button" data-action="cekFotoTanya">Tanya tips AI</button>`;
     hasilHtml = `
       <div class="cek-foto-result ${kelas}">
@@ -1018,6 +1019,7 @@ function renderCekFotoPanel(mode = null) {
       <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan &amp; Kalori</button>
+        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan_indo" aria-pressed="${cf.jenis === 'makanan_indo'}">Khusus Indo</button>
       </div>
       <label class="cek-foto-picker" for="inputCekFoto">
         <span class="cek-foto-preview">
@@ -1743,7 +1745,7 @@ document.addEventListener('click', (e) => {
 
   if (action === 'cekFotoJenis') {
     const jenisBaru = tombol.dataset.cekJenis;
-    if (jenisBaru === 'buah' || jenisBaru === 'makanan' || jenisBaru === 'kalori') {
+    if (jenisBaru === 'buah' || jenisBaru === 'makanan' || jenisBaru === 'makanan_indo' || jenisBaru === 'kalori') {
       state.cekFoto.jenis = jenisBaru;
       state.cekFoto.hasil = null;
       state.cekFoto.error = '';
@@ -1775,7 +1777,7 @@ document.addEventListener('click', (e) => {
     const input = document.querySelector('#aiPenuh');
     const form = document.querySelector('#formAiPenuh');
     if (h && input && form) {
-      if (h.nutrisi && h.jenis === 'makanan') {
+      if (h.nutrisi && (h.jenis === 'makanan' || h.jenis === 'makanan_indo')) {
         input.value = `Untuk ${h.label} dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa tips menyimpan, memeriksa tampilan, dan porsi seimbangnya?`;
       } else if (h.jenis === 'kalori' && h.nutrisi) {
         input.value = `Dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa saran porsi atau pelengkap makanan yang seimbang?`;
@@ -1790,7 +1792,7 @@ document.addEventListener('click', (e) => {
 
   if (action === 'cekFotoPakai') {
     const h = state.cekFoto.hasil;
-    const preset = h && h.jenis === 'makanan'
+    const preset = h && (h.jenis === 'makanan' || h.jenis === 'makanan_indo')
       ? { nama: h.yakin ? h.label : '', deskripsi: '', harga_normal: '', harga_diskon: '', stok: '', jenis_makanan: 'makanan', cara_penyimpanan: 'suhu_ruang', batas_konsumsi: '' }
       : { nama: '', deskripsi: '', harga_normal: '', harga_diskon: '', stok: '', jenis_makanan: 'lainnya', cara_penyimpanan: 'suhu_ruang', batas_konsumsi: '' };
     bukaSheet(formProduk(preset));

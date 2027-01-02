@@ -20,6 +20,7 @@ CONFIDENCE_THRESHOLD = 70.0
 MODEL_FILES: dict[str, tuple[str, str]] = {
     "buah": ("segar.tflite", "label_segar.txt"),
     "makanan": ("makanan.tflite", "label_makanan.txt"),
+    "makanan_indo": ("makanan_indo.tflite", "label_makanan_indo.txt"),
 }
 KALORI_MODEL_FILE = "kalori.tflite"
 KALORI_META_FILE = "kalori_meta.json"
@@ -73,7 +74,7 @@ def _read_labels(path: Path) -> list[str]:
 def get_model(jenis: str) -> _LoadedModel:
     """Muat model klasifikasi TFLite sekali saja (singleton per jenis) dengan thread-safety."""
     if jenis not in MODEL_FILES:
-        raise ValueError("Jenis harus 'buah' atau 'makanan'")
+        raise ValueError("Jenis harus 'buah', 'makanan', atau 'makanan_indo'")
 
     cached = _MODELS.get(jenis)
     if cached is not None:
@@ -263,21 +264,8 @@ def build_message(jenis: str, label: str, yakin: bool, nutrisi: dict | None = No
     return f"Terdeteksi kemungkinan {label}. {catatan}"
 
 
-def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
-    """Jalankan inferensi foto secara thread-safe untuk buah, makanan, atau kalori."""
-    tensor = preprocess_image(raw_bytes)
-
-    if jenis == "kalori":
-        nutrisi = estimate_calories(raw_bytes, tensor=tensor)
-        return {
-            "jenis": "kalori",
-            "label": "Estimasi nutrisi",
-            "keyakinan": 0.0,
-            "yakin": True,
-            "pesan": build_message("kalori", "Estimasi nutrisi", True, nutrisi),
-            "nutrisi": nutrisi,
-        }
-
+def _run_classifier(jenis: str, tensor: np.ndarray) -> tuple[str, float]:
+    """Jalankan satu model klasifikasi dan kembalikan (label_terbaik, keyakinan_persen)."""
     model = get_model(jenis)
     with model.lock:
         model.interpreter.set_tensor(model.input_index, tensor)
@@ -292,10 +280,40 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
     label = model.labels[best_idx]
     score = float(probs[best_idx])
     keyakinan = round(max(0.0, min(100.0, score * 100.0)), 1)
+    return label, keyakinan
+
+
+def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
+    """Jalankan inferensi foto secara thread-safe untuk buah, makanan, makanan_indo, atau kalori."""
+    tensor = preprocess_image(raw_bytes)
+
+    if jenis == "kalori":
+        nutrisi = estimate_calories(raw_bytes, tensor=tensor)
+        return {
+            "jenis": "kalori",
+            "label": "Estimasi nutrisi",
+            "keyakinan": 0.0,
+            "yakin": True,
+            "pesan": build_message("kalori", "Estimasi nutrisi", True, nutrisi),
+            "nutrisi": nutrisi,
+        }
+
+    label, keyakinan = _run_classifier(jenis, tensor)
+
+    # Untuk mode 'makanan', bandingkan juga dengan model makanan_indo (109 menu Nusantara)
+    # lalu pilih prediksi dengan keyakinan tertinggi agar menu lokal maupun global sama-sama akurat.
+    if jenis == "makanan":
+        try:
+            indo_label, indo_keyakinan = _run_classifier("makanan_indo", tensor)
+            if indo_keyakinan > keyakinan:
+                label, keyakinan = indo_label, indo_keyakinan
+        except Exception:
+            pass
+
     yakin = keyakinan >= CONFIDENCE_THRESHOLD
 
     nutrisi = None
-    if jenis == "makanan":
+    if jenis in {"makanan", "makanan_indo"}:
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tensor)
         except Exception:

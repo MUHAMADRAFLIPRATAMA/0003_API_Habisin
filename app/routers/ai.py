@@ -466,8 +466,8 @@ async def check_photo(
 ):
     """Cek kesegaran buah/sayur, tebak kategori makanan, atau estimasi kalori dari foto (publik)."""
     normalized = jenis.strip().lower()
-    if normalized not in {"buah", "makanan", "kalori"}:
-        raise HTTPException(400, "Jenis harus 'buah', 'makanan', atau 'kalori'")
+    if normalized not in {"buah", "makanan", "makanan_indo", "kalori"}:
+        raise HTTPException(400, "Jenis harus 'buah', 'makanan', 'makanan_indo', atau 'kalori'")
 
     content_type = (foto.content_type or "").lower()
     if content_type not in PHOTO_SIGNATURES:
