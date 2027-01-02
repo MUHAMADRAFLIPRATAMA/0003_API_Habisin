@@ -1153,3 +1153,33 @@ button { font-family: inherit; }
   padding: var(--space-8) var(--space-10);
   margin: 0;
 }
+
+.cek-foto-komponen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.cek-foto-komponen small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cek-foto-komponen-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.cek-foto-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: var(--stroke-1) solid var(--border);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 600;
+}

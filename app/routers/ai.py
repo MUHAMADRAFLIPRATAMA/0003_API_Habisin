@@ -472,6 +472,7 @@ class PhotoCheckResponse(BaseModel):
     yakin: bool
     pesan: str
     nutrisi: NutritionEstimate | None = None
+    komponen: list[str] = []
 
 
 @router.post("/cek-foto", response_model=PhotoCheckResponse)

@@ -994,6 +994,14 @@ function renderCekFotoPanel(mode = null) {
         <div class="cek-foto-nutrisi-item"><strong>${Number(n.fat || 0).toLocaleString('id-ID')} g</strong><small>Lemak</small></div>
         <div class="cek-foto-nutrisi-item"><strong>${Number(n.carbs || 0).toLocaleString('id-ID')} g</strong><small>Karbo</small></div>
       </div>` : '';
+    const komponen = Array.isArray(h.komponen) ? h.komponen : [];
+    const komponenHtml = komponen.length ? `
+      <div class="cek-foto-komponen">
+        <small>Isi piring terdeteksi</small>
+        <div class="cek-foto-komponen-list">
+          ${komponen.map((k) => `<span class="cek-foto-tag">${esc(k)}</span>`).join('')}
+        </div>
+      </div>` : '';
     const aksiUtama = isPenjualMode
       ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoPakai">Gunakan di form produk</button>`
       : `${isMakanan ? `<button class="btn btn-soft btn-sm" type="button" data-action="cekFotoCari">Cari "${esc(h.label)}"</button>` : ''}
@@ -1003,6 +1011,7 @@ function renderCekFotoPanel(mode = null) {
         <div class="cek-foto-result-head">
           <strong>${esc(judul)}</strong>
         </div>
+        ${komponenHtml}
         ${nutrisiHtml}
         <p>${esc(h.pesan || '')}</p>
         <div class="cek-foto-actions">
@@ -1788,7 +1797,10 @@ document.addEventListener('click', (e) => {
     const form = document.querySelector('#formAiPenuh');
     if (h && input && form) {
       if (h.nutrisi && (h.jenis === 'makanan' || h.jenis === 'makanan_indo')) {
-        input.value = `Untuk ${h.label} dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa tips menyimpan, memeriksa tampilan, dan porsi seimbangnya?`;
+        const infoIsi = Array.isArray(h.komponen) && h.komponen.length
+          ? ` (isi terlihat: ${h.komponen.join(', ')})`
+          : '';
+        input.value = `Untuk ${h.label}${infoIsi} dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa tips menyimpan, memeriksa tampilan, dan porsi seimbangnya?`;
       } else if (h.jenis === 'kalori' && h.nutrisi) {
         input.value = `Dengan perkiraan sekitar ${h.nutrisi.calories} kkal per 100g (protein ${h.nutrisi.protein}g, lemak ${h.nutrisi.fat}g, karbohidrat ${h.nutrisi.carbs}g), apa saran porsi atau pelengkap makanan yang seimbang?`;
       } else {

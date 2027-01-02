@@ -1,0 +1,15 @@
+nasi
+ayam_goreng
+ikan_goreng
+telur
+tempe
+tahu
+rendang
+sayur
+sambal
+kerupuk
+mie
+bakso
+sate
+perkedel
+soto

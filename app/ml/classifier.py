@@ -26,6 +26,11 @@ MODEL_FILES: dict[str, tuple[str, str]] = {
 KALORI_MODEL_FILE = "kalori.tflite"
 KALORI_META_FILE = "kalori_meta.json"
 KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
+YOLO_MODEL_FILE = "lauk_yolo.tflite"
+YOLO_LABEL_FILE = "label_lauk_yolo.txt"
+YOLO_INPUT_SIZE = (640, 640)
+YOLO_CONF_THRESHOLD = 0.25
+YOLO_IOU_THRESHOLD = 0.45
 
 
 class InvalidImageError(ValueError):
@@ -53,9 +58,20 @@ class _LoadedKaloriModel:
     lock: threading.Lock
 
 
+@dataclass
+class _LoadedYoloModel:
+    interpreter: object
+    labels: list[str]
+    input_index: int
+    output_index: int
+    input_size: tuple[int, int]
+    lock: threading.Lock
+
+
 _MODELS: dict[str, _LoadedModel] = {}
 _KALORI_MODEL: _LoadedKaloriModel | None = None
 _KALORI_TABLE: dict[str, dict[str, float]] | None = None
+_YOLO_MODEL: _LoadedYoloModel | None = None
 _LOAD_LOCK = threading.Lock()
 
 
@@ -197,6 +213,128 @@ def get_kalori_table() -> dict[str, dict[str, float]]:
         return _KALORI_TABLE
 
 
+def get_yolo_model() -> _LoadedYoloModel:
+    """Muat model deteksi lauk YOLO11n TFLite sekali saja dengan thread-safety."""
+    global _YOLO_MODEL
+    if _YOLO_MODEL is not None:
+        return _YOLO_MODEL
+
+    with _LOAD_LOCK:
+        if _YOLO_MODEL is not None:
+            return _YOLO_MODEL
+
+        from ai_edge_litert.interpreter import Interpreter
+
+        model_path = ML_DIR / YOLO_MODEL_FILE
+        label_path = ML_DIR / YOLO_LABEL_FILE
+        if not model_path.is_file():
+            raise FileNotFoundError(f"Berkas model tidak ditemukan: {YOLO_MODEL_FILE}")
+
+        labels = _read_labels(label_path)
+        interpreter = Interpreter(model_path=str(model_path))
+        interpreter.allocate_tensors()
+        input_details = interpreter.get_input_details()
+        output_details = interpreter.get_output_details()
+        in_shape = input_details[0]["shape"]
+        height = int(in_shape[1]) if len(in_shape) >= 3 else YOLO_INPUT_SIZE[1]
+        width = int(in_shape[2]) if len(in_shape) >= 3 else YOLO_INPUT_SIZE[0]
+
+        _YOLO_MODEL = _LoadedYoloModel(
+            interpreter=interpreter,
+            labels=labels,
+            input_index=int(input_details[0]["index"]),
+            output_index=int(output_details[0]["index"]),
+            input_size=(width, height),
+            lock=threading.Lock(),
+        )
+        return _YOLO_MODEL
+
+
+def _format_lauk_name(raw: str) -> str:
+    return raw.replace("_", " ").strip().title()
+
+
+def _nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
+    """Non-Maximum Suppression sederhana berbasis NumPy."""
+    if boxes.size == 0:
+        return []
+    x1, y1, x2, y2 = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
+    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
+    order = scores.argsort()[::-1]
+    keep: list[int] = []
+    while order.size > 0:
+        i = int(order[0])
+        keep.append(i)
+        if order.size == 1:
+            break
+        xx1 = np.maximum(x1[i], x1[order[1:]])
+        yy1 = np.maximum(y1[i], y1[order[1:]])
+        xx2 = np.minimum(x2[i], x2[order[1:]])
+        yy2 = np.minimum(y2[i], y2[order[1:]])
+        inter = np.maximum(0.0, xx2 - xx1) * np.maximum(0.0, yy2 - yy1)
+        union = areas[i] + areas[order[1:]] - inter + 1e-6
+        iou = inter / union
+        order = order[1:][iou <= iou_threshold]
+    return keep
+
+
+def detect_lauk(raw_bytes: bytes) -> list[str]:
+    """Deteksi komponen lauk/isi di dalam satu piring memakai YOLO11n TFLite."""
+    model = get_yolo_model()
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            img = img.resize(model.input_size, Image.Resampling.LANCZOS)
+            arr = np.asarray(img, dtype=np.float32) / 255.0
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise InvalidImageError("File gambar rusak atau tidak dapat dibaca") from exc
+
+    tensor = np.expand_dims(arr, axis=0)
+    with model.lock:
+        model.interpreter.set_tensor(model.input_index, tensor)
+        model.interpreter.invoke()
+        output = model.interpreter.get_tensor(model.output_index)
+
+    preds = np.squeeze(np.asarray(output, dtype=np.float32))
+    if preds.ndim != 2:
+        return []
+
+    num_classes = len(model.labels)
+    expected = 4 + num_classes
+    if preds.shape[0] == expected:
+        preds = preds.T
+    elif preds.shape[1] != expected:
+        return []
+
+    boxes_xywh = preds[:, :4]
+    class_scores = preds[:, 4:]
+    class_ids = np.argmax(class_scores, axis=1)
+    max_scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
+
+    mask = max_scores >= YOLO_CONF_THRESHOLD
+    if not np.any(mask):
+        return []
+
+    boxes_xywh = boxes_xywh[mask]
+    scores = max_scores[mask]
+    class_ids = class_ids[mask]
+
+    cx, cy, w, h = boxes_xywh[:, 0], boxes_xywh[:, 1], boxes_xywh[:, 2], boxes_xywh[:, 3]
+    boxes_xyxy = np.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], axis=1)
+
+    keep = _nms(boxes_xyxy, scores, YOLO_IOU_THRESHOLD)
+    found_scores: dict[str, float] = {}
+    for idx in keep:
+        cid = int(class_ids[idx])
+        if 0 <= cid < num_classes:
+            name = _format_lauk_name(model.labels[cid])
+            score = float(scores[idx])
+            if name not in found_scores or score > found_scores[name]:
+                found_scores[name] = score
+
+    return [name for name, _ in sorted(found_scores.items(), key=lambda item: item[1], reverse=True)]
+
+
 def lookup_nutrition(label: str) -> dict | None:
     """Cari nutrisi per 100g dari tabel kalori CSV berdasarkan nama makanan."""
     key = _normalize_key(label)
@@ -267,8 +405,14 @@ def estimate_calories(raw_bytes: bytes, tensor: np.ndarray | None = None) -> dic
     return result
 
 
-def build_message(jenis: str, label: str, yakin: bool, nutrisi: dict | None = None) -> str:
-    """Susun pesan ramah pengguna tanpa klaim 'aman dimakan'."""
+def build_message(
+    jenis: str,
+    label: str,
+    yakin: bool,
+    nutrisi: dict | None = None,
+    komponen: list[str] | None = None,
+) -> str:
+    """Susun pesan ramah pengguna tanpa klaim 'aman dimakan' dan tanpa simbol Markdown."""
     if jenis == "kalori" and nutrisi:
         return (
             f"Perkiraan nutrisi ({nutrisi.get('satuan', 'per 100g')}): "
@@ -278,14 +422,17 @@ def build_message(jenis: str, label: str, yakin: bool, nutrisi: dict | None = No
         )
 
     catatan = "Hasil ini hanya perkiraan visual; silakan periksa kondisi makanan secara langsung."
+    info_komponen = f" Isi piring terdeteksi: {', '.join(komponen)}." if komponen else ""
     if not yakin:
+        if komponen:
+            return f"Nama menu belum pasti, tetapi isi piring yang terlihat: {', '.join(komponen)}. {catatan}"
         return f"Keyakinan rendah. Silakan foto ulang atau isi manual. {catatan}"
 
     if jenis == "buah":
         tampilan = "Tampak segar" if label.lower() == "segar" else "Tampak kurang segar"
         return f"{tampilan}. {catatan}"
 
-    return f"Terdeteksi kemungkinan {label}. {catatan}"
+    return f"Terdeteksi kemungkinan {label}.{info_komponen} {catatan}"
 
 
 def _run_classifier_probs(jenis: str, tensors: list[np.ndarray]) -> tuple[list[str], np.ndarray]:
@@ -383,7 +530,12 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
     yakin = keyakinan >= CONFIDENCE_THRESHOLD
 
     nutrisi = None
+    komponen: list[str] = []
     if jenis in {"makanan", "makanan_habisin", "makanan_indo"}:
+        try:
+            komponen = detect_lauk(raw_bytes)
+        except Exception:
+            komponen = []
         try:
             nutrisi = lookup_nutrition(label) or estimate_calories(raw_bytes, tensor=tta_tensors[0])
         except Exception:
@@ -394,6 +546,7 @@ def classify_photo(jenis: str, raw_bytes: bytes) -> dict:
         "label": label,
         "keyakinan": keyakinan,
         "yakin": yakin,
-        "pesan": build_message(jenis, label, yakin, nutrisi),
+        "pesan": build_message(jenis, label, yakin, nutrisi, komponen),
         "nutrisi": nutrisi,
+        "komponen": komponen,
     }
