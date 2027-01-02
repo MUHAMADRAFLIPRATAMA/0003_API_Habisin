@@ -1019,7 +1019,6 @@ function renderCekFotoPanel(mode = null) {
       <div class="cek-foto-jenis" role="group" aria-label="Pilih jenis foto">
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="buah" aria-pressed="${cf.jenis === 'buah'}">Buah / Sayur</button>
         <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan" aria-pressed="${cf.jenis === 'makanan'}">Makanan &amp; Kalori</button>
-        <button class="chip" type="button" data-action="cekFotoJenis" data-cek-jenis="makanan_indo" aria-pressed="${cf.jenis === 'makanan_indo'}">Khusus Indo</button>
       </div>
       <label class="cek-foto-picker" for="inputCekFoto">
         <span class="cek-foto-preview">
