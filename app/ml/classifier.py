@@ -32,8 +32,9 @@ KALORI_CSV_FILE = "tabel_kalori_gabungan.csv"
 YOLO_MODEL_FILE = "lauk_yolo.tflite"
 YOLO_LABEL_FILE = "label_lauk_yolo.txt"
 YOLO_INPUT_SIZE = (640, 640)
-YOLO_CONF_THRESHOLD = 0.15
+YOLO_CONF_THRESHOLD = 0.35
 YOLO_IOU_THRESHOLD = 0.45
+YOLO_MAX_ITEMS = 4
 
 
 class InvalidImageError(ValueError):
@@ -346,7 +347,8 @@ def detect_lauk(raw_bytes: bytes) -> list[str]:
             if name not in found_scores or score > found_scores[name]:
                 found_scores[name] = score
 
-    return [name for name, _ in sorted(found_scores.items(), key=lambda item: item[1], reverse=True)]
+    ranked = sorted(found_scores.items(), key=lambda item: item[1], reverse=True)
+    return [name for name, _ in ranked[:YOLO_MAX_ITEMS]]
 
 
 def lookup_nutrition(label: str) -> dict | None:
